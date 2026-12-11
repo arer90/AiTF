@@ -520,6 +520,9 @@ ok "figbrief: without Python and matplotlib, the Mermaid line" [ "$(AITF_PYTHON=
 ok "figbrief: one card per part, with its facts" has "$FB/brief.md" "One card per part"
 ok "figbrief: a figure shows only what the text states" has "$FB/brief.md" "A figure shows only what the text states"
 ok "figbrief: a verdict mark keeps its word" has "$FB/brief.md" "verdict mark"
+ok "figbrief: a picture is named by a plain noun" has "$FB/brief.md" "icon=microphone"
+ok "figbrief: the steps of a process go in one row" has "$FB/brief.md" "Steps of a process go in one row"
+ok "icons: only Material Symbols and Health Icons, each with its license file" sh -c '[ -s "$1/LICENSE-material-symbols.txt" ] && [ -s "$1/LICENSE-healthicons.txt" ] && [ "$(grep -oE "\"from\":\"[a-z-]+:" "$1/icons.json" | sort -u | tr -d "\n")" = "\"from\":\"healthicons:\"from\":\"material-symbols:" ]' _ "$FB"
 ok "detect: says when journal figures cannot be drawn, and how to get them" row "$(AITF_PYTHON=/nonexistent "$SH" detect)" '^figures +Mermaid only.*pip install matplotlib'
 mkdir -p docs
 cat >docs/a.md <<'EOF'
@@ -554,7 +557,7 @@ ok "render: needs a document" no "$SH" render
 FIGPY=
 for p in python3 python; do "$p" -c 'import matplotlib' >/dev/null 2>&1 && { FIGPY=$p; break; }; done
 if [ -z "$FIGPY" ]; then
-  echo "skipped 23 tests of render: no Python 3 with matplotlib on this machine"
+  echo "skipped 36 tests of render: no Python 3 with matplotlib on this machine"
 else
   ok "figbrief: with matplotlib, the aitf-fig instructions" [ "$("$SH" figbrief 2>/dev/null)" = "$(cat "$FB/brief.md")" ]
   out=$("$SH" render docs/a.md)
@@ -671,6 +674,73 @@ EOF
   ok "render: the figure is as wide as asked" row "$out" '^ok +figure 1 +183 x [0-9]+ mm '
   printf '```aitf-fig\ngrid\n  a\nend\na: box green "\xf0\x9f\x9f\xa2 AFFIRM"\n```\n' >docs/g.md
   ok "render: an emoji is refused, because the fonts have none" row "$("$SH" render docs/g.md)" '^FAILED +figure 1 +line 4: .* cannot be drawn'
+  py() { "$FIGPY" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import aitf_fig as f
+'"$1" "$FB"; }
+  ok "icons: all 300 icons draw, each inside its own box" py '
+import json, os
+d = json.load(open(os.path.join(sys.argv[1], "icons.json")))
+bad = []
+for k, v in d["icons"].items():
+    x, y, w, h = v["box"]
+    for i, s in enumerate(v["d"]):
+        e = f.path_of(s, i in v.get("evenodd", [])).get_extents()
+        if not (x - 0.5 <= e.x0 < e.x1 <= x + w + 0.5 and y - 0.5 <= e.y0 < e.y1 <= y + h + 0.5):
+            bad.append(k)
+sys.exit(1 if bad or len(d["icons"]) != 300 else 0)'
+  ok "icons: an arc is drawn on the side its flags say" py '
+import numpy as np
+v = np.concatenate(f.path_of("M0 0 A10 10 0 0 1 20 0").to_polygons(closed_only=False))
+sys.exit(0 if np.hypot(v[:, 0] - 10, v[:, 1] + 10).min() < 0.2 and v[:, 1].max() < 0.01 else 1)'
+  ok "icons: arc flags written without spaces read the same" py '
+import numpy as np
+a, b = (f.path_of(s).get_extents().get_points() for s in ("M0 0 A10 10 0 0 1 20 0", "M0 0a10 10 0 0120 0"))
+sys.exit(0 if np.allclose(a, b) and np.allclose(a, [[0, -10], [20, 0]], atol=1e-6) else 1)'
+  fill='
+import numpy as np, matplotlib.pyplot as plt
+from matplotlib.patches import PathPatch
+def px(evenodd):  # two squares drawn the same way round: the centre and the ring of the bigger one
+    fig = plt.figure(figsize=(1, 1), dpi=50)
+    ax = fig.add_axes((0, 0, 1, 1)); ax.set_xlim(0, 10); ax.set_ylim(10, 0); ax.axis("off")
+    ax.add_patch(PathPatch(f.path_of("M0 0h10v10h-10z M3 3h4v4h-4z", evenodd), fc="black", ec="none"))
+    fig.canvas.draw(); a = np.asarray(fig.canvas.buffer_rgba()); plt.close(fig)
+    return a[25, 25, 0], a[25, 5, 0]
+'
+  ok "icons: a path filled by the even-odd rule keeps its hole" py "$fill"'
+c, r = px(True); sys.exit(0 if c > 200 and r < 60 else 1)'
+  ok "icons: a path filled by the nonzero rule fills its middle" py "$fill"'
+c, r = px(False); sys.exit(0 if c < 60 and r < 60 else 1)'
+  ok "icons: a name is found as written, in capitals, as an alias, as a plural and with spaces" py '
+k = [f.find_icon(n)[0] for n in ("microphone", "Microphone", "mic", "microphones", "heart monitor")]
+miss = f.find_icon("microphon")
+sys.exit(0 if k == ["microphone"] * 4 + ["heart-monitor"] and miss[0] is None and miss[1][:1] == ["microphone"] else 1)'
+  cat >docs/h.md <<'EOF'
+4 microphones and 3 filters.
+
+```aitf-fig
+width 183
+grid
+  mic  den  out
+end
+mic: card blue "Microphones" "4 mics" badge=1 icon=microphone
+den: card blue "Denoise" "3 filters" badge=2 icon=waveform
+out: box grey "text" icon=text
+mic -> den
+den -> out
+```
+Figure 1. A made-up process.
+EOF
+  out=$("$SH" render docs/h.md)
+  rc=$?
+  ok "render: cards and a box with icons, exit 0" [ $rc -eq 0 ]
+  ok "render: every icon name is found, and no arrow crosses a part" sh -c 'printf "%s\n" "$1" | grep -q "^ok " && ! printf "%s\n" "$1" | grep -q "^check"' _ "$out"
+  ok "render: the icon of the grey box is drawn" has docs/figures/h-1.svg 'fill: #6b7484'
+  ok "render: icons are vector paths, not images" sh -c '[ -s "$1" ] && ! grep -qF "/Subtype /Image" "$1"' _ docs/figures/h-1.pdf
+  printf '```aitf-fig\ngrid\n  a\nend\na: card blue "Input" icon=microphon\n```\n' >docs/i.md
+  ok "render: an icon name that is not there is named, with the close names" row "$("$SH" render docs/i.md)" '^check +figure 1 +line 4: no icon "microphon"; close: microphone'
+  printf '```aitf-fig\ngrid\n  a  b\nend\na: circle navy "x" icon=microphone\nb: card blue "B" glyph=tree icon=microphone\n```\n' >docs/j.md
+  out=$("$SH" render docs/j.md)
+  ok "render: an icon on a circle is refused" row "$out" '^FAILED +figure 1 +line 4: unknown option "icon" for a circle'
+  ok "render: a card has a glyph or an icon, not both" row "$out" '^FAILED +figure 1 +line 5: a card has a glyph or an icon, not both'
 fi
 
 echo "passed $pass, failed $fail"

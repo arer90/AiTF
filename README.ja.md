@@ -86,7 +86,7 @@ rules.skeptic = research                # そのロールが受け取るルー�
 図は既定でオフです。依頼に `fig` という語を入れると、その実行だけオンになります。例:`/deep_judge fig <対象>`。
 
 - **結果の中の図**:実行の最後の文書(判定モードの判定文、調査モードのレポート、作業モードの要約)に、図が 2 つまで、それぞれ 1 行の説明付きで入ります。図は本文に書かれていることだけを示します。これは文書を書く AI への指示なので、モデルが図を省いたり、描画できない図を書いたりすることがあります。このコンピューターで 2 種類のどちらの図になるかは、`aitf.sh detect` の最後の行に表示されます:
-  - **ジャーナル図**:Python 3 に matplotlib があるとき(`python3 -m pip install matplotlib`。別の Python は `AITF_PYTHON` で指定)。AI は座標、サイズ、スタイルなしの短い `aitf-fig` ブロック(下の例)を書き、`aitf.sh render <文書>` がこのコンピューター上で、文書の隣の `figures/` に PDF と SVG(ベクター、文字は文字のまま)、PNG(300 dpi)として描きます。サイズは Nature の図の指針([Nature](https://www.nature.com/nature/for-authors/final-submission))に従います:1 段 89 mm またはページ幅 183 mm、Arial または Helvetica、文字は 5 pt 以上 7 pt 以下(数式の下付き・上付き文字はより小さい)、パネル文字 8 pt 太字。文字は縮小しないので、幅に収まらない図は失敗し、必要な幅を示します。`render` は本文にない数値、部品を横切る矢印、どのフォントにもない文字も報告し、作成者がブロックを 1 回直します。絵文字は描けないので、判定マークは緑、赤、橙の部品の上に語で書きます。
+  - **ジャーナル図**:Python 3 に matplotlib があるとき(`python3 -m pip install matplotlib`。別の Python は `AITF_PYTHON` で指定)。AI は座標、サイズ、スタイルなしの短い `aitf-fig` ブロック(下の例)を書き、`aitf.sh render <文書>` がこのコンピューター上で、文書の隣の `figures/` に PDF と SVG(ベクター、文字は文字のまま)、PNG(300 dpi)として描きます。サイズは Nature の図の指針([Nature](https://www.nature.com/nature/for-authors/final-submission))に従います:1 段 89 mm またはページ幅 183 mm、Arial または Helvetica、文字は 5 pt 以上 7 pt 以下(数式の下付き・上付き文字はより小さい)、パネル文字 8 pt 太字。文字は縮小しないので、幅に収まらない図は失敗し、必要な幅を示します。`render` は本文にない数値、部品を横切る矢印、どのフォントにもない文字も報告し、作成者がブロックを 1 回直します。カードと箱には普通名詞で名前を付けたアイコンを入れられます(`icon=microphone`):Material Symbols と Health Icons のアイコン 300 個を [fig/icons.json](skills/aitf/fig/icons.json) からベクターのパスとして描き、ない名前は `render` が近い名前と一緒に報告します。絵文字は描けないので、判定マークは緑、赤、橙の部品の上に語で書きます。
   - **Mermaid の図**:それ以外のとき。図の中の判定マークは色の丸と語をそのまま保ちます。
 - **実行過程の図**:実行フォルダーの `process.md` です。`aitf.sh fig <実行フォルダー>` が記録だけから描き、AI は呼び出しません。呼び出し 1 回が箱 1 つです:ロール、AI、`ok`(緑)または `FAILED`(赤)、送信バイト数と受信バイト数、秒数。点線の矢印は、同じラウンドで同じロールをもう一度呼び出したものをつなぎます(例:失敗した呼び出しと、そのロールを引き継いだ呼び出し)。灰色の箱は、ホストがラウンドのフォルダーに自分で書いた回答です。ホストがラウンドのフォルダーの外で行ったことは描きません。
 
@@ -290,7 +290,7 @@ aitf.sh render <文書>                 文書の aitf-fig ブロックを PDF�
 bash tests/test.sh
 ```
 
-スタブ CLI で `aitf.sh` と `install.sh` を検査します(254 項目、AI は呼び出しません。図を描く 23 項目は Python 3 に matplotlib があるときだけ実行され、GitHub Actions のワークフローは matplotlib をインストールしません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
+スタブ CLI で `aitf.sh` と `install.sh` を検査します(270 項目、AI は呼び出しません。図を描く 36 項目は Python 3 に matplotlib があるときだけ実行され、GitHub Actions のワークフローは matplotlib をインストールしません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
 
 実際の CLI で確認したこと (2026-12-11、macOS 27.2.1、bash 3.2.57、Claude Code 2.1.341、Codex CLI 0.175.0、Antigravity CLI 1.5.28、0.2.2 の行以降は 1.5.29):
 
@@ -312,7 +312,8 @@ bash tests/test.sh
 | ラベル、パス、coder の effort (0.2.4) | 上の実行の記録を `aitf.sh pack` でまとめ直した:以前は 2 つのラウンドで渡したファイルにプロジェクトの絶対パスが 18 回と 15 回あり、同じ AI のラベルがラウンドごとに異なっていたが、以後は 0 回で、両ラウンドのラベルが同じ。Codex の `coder` ロールの `ping`:Codex の記録に effort `high` が残った(上の実行の Codex 呼び出し 2 回には effort がなかった) |
 | マークと言語 (0.2.4) | 同じ 3 つの主張(正しいもの 1 つ、誤ったもの 1 つ、確認できないもの 1 つ)を英語、韓国語、日本語、中国語で書き、Claude Sonnet、Codex(effort low)、Antigravity にそれぞれ送信。core ルールのみ、Web 検索オフ:12 回の呼び出しすべてが応答、1 言語あたり 20〜22 秒。12 件の回答すべてで、3 つのマークは英語で色の丸が付き、順序は AFFIRM、REJECT、HOLD。AFFIRM と REJECT には `[INFERRED]`、HOLD には理由が付き、回答は依頼の言語でした。英語以外の 9 件の回答にはすべて凡例の行があり、その語は AI ごとに異なりました。送信 98,913 B、受信 5,343 B |
 | 図 (0.2.4) | 上記の 3 つの主張を韓国語の依頼 1 件にまとめ、`fig` が加える `FIGURES` の行を入れて、Claude Opus、Codex(effort low)、Antigravity に送信。Web 検索オフ:3 回の呼び出しすべてが応答、10 秒・12 秒・44 秒。どの回答にも Mermaid の図が 1 つとその下に説明の行があり、ラベルはすべて二重引用符の中にあり、図の中の 3 つのマークには色の丸が付いていました。3 つの図と、その実行の記録から `aitf.sh fig` が作った `process.md` を、Mermaid のレンダラー(mermaid.ink)がすべて描画しました(HTTP 200。わざと壊した図は 400)。送信 32,883 B、受信 3,547 B |
-| ジャーナル図 (0.2.4) | macOS、Python 3.14.4、matplotlib 3.10.8 で、`render` がテスト用の図(幅 120 mm のパネル 1 つ、9 種類のグリフをすべて含む幅 183 mm のパネル 3 つ)を、フォントを埋め込みラスター画像のない PDF、文字 5 pt 以上 8 pt 以下の SVG、PNG として描き、`width` を超える図は必要な幅を示して拒否しました。matplotlib を隠すと、`detect` と `figbrief` は Mermaid の形になり、`render` はインストールするものを示し、図を描く 23 項目を飛ばしてテストは通りました。2026-12-12 に、架空の韓国語の依頼 1 件を `figbrief` の出力と一緒に Codex(effort low)に送信。Web 検索オフ:1 回の呼び出しで応答、14 秒、送信 11,688 B、受信 1,423 B。その `aitf-fig` ブロックは最初の試みで描画され(89 x 65 mm、`check` の行なし)、5 つの段階ごとにカードが 1 枚ずつ、数値と単位付きでありました。太字のカードタイトルの中のハングルは標準の太さで描かれました:matplotlib は Apple SD Gothic Neo の標準の太さしか見つけませんでした |
+| ジャーナル図 (0.2.4) | macOS、Python 3.14.4、matplotlib 3.10.8 で、`render` がテスト用の図(幅 120 mm のパネル 1 つ、9 種類のグリフをすべて含む幅 183 mm のパネル 3 つ)を、フォントを埋め込みラスター画像のない PDF、文字 5 pt 以上 8 pt 以下の SVG、PNG として描き、`width` を超える図は必要な幅を示して拒否しました。matplotlib を隠すと、`detect` と `figbrief` は Mermaid の形になり、`render` はインストールするものを示し、図を描く 36 項目を飛ばしてテストは通りました。2026-12-12 に、架空の韓国語の依頼 1 件を `figbrief` の出力と一緒に Codex(effort low)に送信。Web 検索オフ:1 回の呼び出しで応答、14 秒、送信 11,688 B、受信 1,423 B。その `aitf-fig` ブロックは最初の試みで描画され(89 x 65 mm、`check` の行なし)、5 つの段階ごとにカードが 1 枚ずつ、数値と単位付きでありました。太字のカードタイトルの中のハングルは標準の太さで描かれました:matplotlib は Apple SD Gothic Neo の標準の太さしか見つけませんでした |
+| アイコン (0.2.4) | 300 個のアイコンはすべて自分のビューボックス内に描かれ(テスト)、全部をまとめたシートでは穴のあるものも元のセットどおりに見えました(目視)。ない名前は近い名前と一緒に `check` の行になりました。2026-12-12 に、同じ架空の依頼を新しい指示と一緒に Codex(effort low、Web 検索オフ)に再送信:1 回の呼び出しで応答、16 秒、送信 11,892 B(204 B 増)、受信 1,486 B。そのブロックは 5 つの段階に `badge=1` から `badge=5` を付けて 1 行に並べ、`width 183` を使い、最初の試みで描画されました(183 x 21 mm、`check` の行なし)が、アイコンは使いませんでした |
 
 表の最初の 7 行は 0.2.0 の初期ビルドで実行し、その後は再実行していません。以降の変更はオフラインテストと表のそれ以降の行で確認しています。0.2.1 ではそのうち `install.sh`、`detect`、`ping` だけを、0.2.2 では `ping` と 0.2.2 の行だけを、0.2.3 では Codex の `coder` ロールの `ping`、0.2.3 の行、`/deep_judge` の全体実行の行だけを、0.2.4 では Codex の `coder` ロールの `ping` と 0.2.4 の各行だけを再実行しました。
 
@@ -331,7 +332,8 @@ bash tests/test.sh
 - ルールファイルは英語です(0.2.3 までは韓国語)。ルールは、依頼者の言語で回答し、マークは英語のままにするよう指示しています。4 つの言語で 1 回ずつ呼び出した確認は、テストの表にあります。別の言語のルールを使うには、同じ名前のファイルを `~/.config/aitf/rules/` に置いてください。
 - ログインの確認は、各 CLI の状態コマンド(`claude auth status`、`codex login status`、`agy models`)が成功するかどうかで行います。実際の接続は `ping` で確認してください。
 - macOS で開発し、実際の AI 呼び出しをテストしました。Linux と Windows(Git Bash)は自動テスト(スタブ CLI)でのみ確認しています。Git Bash では、AI が Windows 形式(`C:\...`)で書いたプロジェクトのパスは `./` に置き換わりません。
+- Health Icons は Material Symbols より線が細いので、両方を使う図では線の太さが 2 種類に見えます。
 
 ## ライセンス
 
-MIT。[LICENSE](LICENSE) を参照してください。
+MIT。[LICENSE](LICENSE) を参照してください。[skills/aitf/fig/icons.json](skills/aitf/fig/icons.json) のアイコンはそれぞれのライセンスに従います:Google の Material Symbols は Apache License 2.0([LICENSE-material-symbols.txt](skills/aitf/fig/LICENSE-material-symbols.txt))、Resolve to Save Lives の Health Icons は CC0 1.0([LICENSE-healthicons.txt](skills/aitf/fig/LICENSE-healthicons.txt))。AiTF がパスのデータに変換しました。

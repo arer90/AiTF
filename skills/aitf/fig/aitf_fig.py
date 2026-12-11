@@ -7,8 +7,12 @@ Block n of <dir>/<name>.md becomes <dir>/figures/<name>-<n>.pdf and .svg (vector
 (a 300 dpi preview). Sizes follow Nature's artwork guide: 40 to 183 mm wide, Arial or Helvetica, text 5 to 7 pt,
 panel letters 8 pt bold; math sub- and superscripts are 0.7 times their text. One line per figure and finding: ok,
 FAILED (with the line of the block) or check. Exit 1 if a block failed. The block format is in brief.md next to this
-file. Nothing is sent anywhere.
+file. Icons (icon=<name>) come from icons.json next to this file: Material Symbols (Apache-2.0) and Health Icons
+(CC0), with their license files. Nothing is sent anywhere.
 """
+import difflib
+import functools
+import json
 import math
 import os
 import re
@@ -22,7 +26,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib import font_manager, rcParams  # noqa: E402
 from matplotlib.mathtext import MathTextParser  # noqa: E402
-from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Polygon, Rectangle  # noqa: E402
+from matplotlib.path import Path  # noqa: E402
+from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, PathPatch, Polygon, Rectangle  # noqa: E402
 from matplotlib.textpath import TextToPath  # noqa: E402
 
 MM = 72 / 25.4  # points per millimetre
@@ -33,7 +38,8 @@ COLORS = {  # stroke, fill, title
     'purple': ('#7a52a8', '#f3eefa', '#6a4596')}
 INK, MUTED = '#1f2f4f', '#5f6878'
 KINDS = ('card', 'box', 'circle', 'text', 'glyph')
-OPTIONS = {'card': ('w', 'badge', 'glyph'), 'circle': ('badge',)}
+OPTIONS = {'card': ('w', 'badge', 'glyph', 'icon'), 'box': ('icon',), 'circle': ('badge',)}
+ICON, BOXICON = 22, 9  # icon sizes in points: on a card, in a box
 GLYPHS = {'tree': (56, 36), 'cube': (44, 40), 'fan': (120, 40), 'interval': (70, 18), 'timeline': (150, 24),
           'bars': (56, 36), 'line': (64, 36), 'noise': (36, 36), 'trapezoid': (50, 36)}  # natural size in points
 PT = {'letter': 8, 'ptitle': 7, 'title': 6.5, 'w': 6.5, 'text': 6.5, 'circle': 7, 'box': 6, 'edge': 6,
@@ -48,6 +54,174 @@ PART = re.compile(r'([^\W\d]\w*)\s*:(.*)$')
 NUMBER = re.compile(r'\d+(?:[.,]\d+)*')
 TTP = TextToPath()
 MATH = MathTextParser('path')
+CMD = re.compile(r'[\s,]*([MmLlHhVvCcSsQqTtAaZz])')
+NUM = re.compile(r'[\s,]*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)')
+FLAG = re.compile(r'[\s,]*([01])')  # arc flags may be written without spaces: a10 10 0 0120 0
+ARGS = {'M': 'nn', 'L': 'nn', 'H': 'n', 'V': 'n', 'C': 'nnnnnn', 'S': 'nnnn', 'Q': 'nnnn', 'T': 'nn', 'A': 'nnnffnn',
+        'Z': ''}
+
+
+@functools.lru_cache(maxsize=None)
+def icons():
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icons.json'), encoding='utf-8') as f:
+        return json.load(f)
+
+
+def find_icon(name):
+    """(key, []) for an icon named as written, in capitals, by an alias, as a plural or with spaces; else (None, close names)."""
+    keys, alias = icons()['icons'], icons()['alias']
+    n = re.sub(r'[\s_]+', '-', name.strip().lower())
+    for c in (n, n[:-1] if n.endswith('s') else '', n[:-2] if n.endswith('es') else '', n[:-3] + 'y' if n.endswith('ies') else ''):
+        if c in keys or c in alias:
+            return (c if c in keys else alias[c]), []
+    close = []
+    for c in difflib.get_close_matches(n, list(keys) + list(alias), 6, 0.6):
+        if (c if c in keys else alias[c]) not in close:
+            close.append(c if c in keys else alias[c])
+    return None, close[:3]
+
+
+def arc(p0, rx, ry, phi, large, sweep, p1):
+    """Cubic Bezier pieces, each up to 90 degrees, for an SVG arc from p0 to p1 (SVG 1.1, appendix F.6.5)."""
+    if not rx or not ry or p0 == p1:
+        return [('L', p1)]
+    rx, ry, phi = abs(rx), abs(ry), math.radians(phi)
+    co, si = math.cos(phi), math.sin(phi)
+    dx, dy = (p0[0] - p1[0]) / 2, (p0[1] - p1[1]) / 2
+    x1, y1 = co * dx + si * dy, -si * dx + co * dy
+    lam = x1 * x1 / (rx * rx) + y1 * y1 / (ry * ry)
+    if lam > 1:
+        rx, ry = rx * math.sqrt(lam), ry * math.sqrt(lam)
+    num = rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1
+    k = (-1 if large == sweep else 1) * math.sqrt(max(0.0, num / (rx * rx * y1 * y1 + ry * ry * x1 * x1)))
+    cx1, cy1 = k * rx * y1 / ry, -k * ry * x1 / rx
+    cx, cy = co * cx1 - si * cy1 + (p0[0] + p1[0]) / 2, si * cx1 + co * cy1 + (p0[1] + p1[1]) / 2
+    t0 = math.atan2((y1 - cy1) / ry, (x1 - cx1) / rx)
+    dt = math.atan2((-y1 - cy1) / ry, (-x1 - cx1) / rx) - t0
+    if sweep and dt < 0:
+        dt += 2 * math.pi
+    elif not sweep and dt > 0:
+        dt -= 2 * math.pi
+    n = max(1, math.ceil(abs(dt) / (math.pi / 2) - 1e-9))
+    h = 4 / 3 * math.tan(dt / n / 4)
+
+    def pt(u, v):
+        return cx + rx * co * u - ry * si * v, cy + rx * si * u + ry * co * v
+
+    out = []
+    for i in range(n):
+        a, b = t0 + dt * i / n, t0 + dt * (i + 1) / n
+        out.append(('C', pt(math.cos(a) - h * math.sin(a), math.sin(a) + h * math.cos(a)),
+                    pt(math.cos(b) + h * math.sin(b), math.sin(b) - h * math.cos(b)), pt(math.cos(b), math.sin(b))))
+    out[-1] = out[-1][:3] + (p1,)
+    return out
+
+
+def subpaths(d):
+    """[(start, [segment, ...])] for SVG path data; a segment is ('L', p), ('Q', c, p) or ('C', c1, c2, p)."""
+    out, pos, cmd, cur, start, last, fresh = [], 0, None, (0.0, 0.0), (0.0, 0.0), None, True
+    while True:
+        m = CMD.match(d, pos)
+        if m:
+            cmd, pos = m.group(1), m.end()
+        elif cmd is None or not NUM.match(d, pos):
+            break
+        up, rel, v = cmd.upper(), cmd.islower(), []
+        for kind in ARGS[up]:
+            m = (FLAG if kind == 'f' else NUM).match(d, pos)
+            if not m:
+                raise ValueError(f'cannot read the path data at character {pos}')
+            v.append(float(m.group(1)))
+            pos = m.end()
+        ox, oy = cur if rel else (0.0, 0.0)
+        if up == 'Z':  # a drawing command after Z starts a new subpath where the closed one started
+            cur, cmd, last, fresh = start, None, None, True
+            continue
+        if up == 'M':
+            cur = start = (ox + v[0], oy + v[1])
+            out.append((cur, []))
+            cmd, last, fresh = ('l' if rel else 'L'), None, False
+            continue
+        if fresh:
+            out.append((cur, []))
+            fresh = False
+        seg = out[-1][1]
+        if up in ('L', 'H', 'V'):
+            p = (ox + v[0], oy + v[1]) if up == 'L' else ((ox + v[0], cur[1]) if up == 'H' else (cur[0], oy + v[0]))
+            seg.append(('L', p))
+            last = None
+        elif up in ('C', 'S'):
+            c1 = (ox + v[0], oy + v[1]) if up == 'C' else (
+                (2 * cur[0] - last[1][0], 2 * cur[1] - last[1][1]) if last and last[0] == 'C' else cur)
+            c2, p = ((ox + v[2], oy + v[3]), (ox + v[4], oy + v[5])) if up == 'C' else ((ox + v[0], oy + v[1]), (ox + v[2], oy + v[3]))
+            seg.append(('C', c1, c2, p))
+            last = ('C', c2)
+        elif up in ('Q', 'T'):
+            c = (ox + v[0], oy + v[1]) if up == 'Q' else (
+                (2 * cur[0] - last[1][0], 2 * cur[1] - last[1][1]) if last and last[0] == 'Q' else cur)
+            p = (ox + v[2], oy + v[3]) if up == 'Q' else (ox + v[0], oy + v[1])
+            seg.append(('Q', c, p))
+            last = ('Q', c)
+        else:
+            p = (ox + v[5], oy + v[6])
+            seg.extend(arc(cur, v[0], v[1], v[2], v[3], v[4], p))
+            last = None
+        cur = p
+    if d[pos:].strip(' \t\r\n,'):
+        raise ValueError(f'cannot read the path data at character {pos}')
+    return out
+
+
+def polygon(start, segs):
+    """Points along a subpath, for its area and for the subpaths it lies in."""
+    pts, cur = [start], start
+    for s in segs:
+        if s[0] == 'L':
+            pts.append(s[1])
+        else:
+            ctl = [cur] + list(s[1:])
+            for t in np.linspace(0.125, 1, 8):
+                b = np.array(ctl, dtype=float)
+                while len(b) > 1:  # de Casteljau
+                    b = b[:-1] * (1 - t) + b[1:] * t
+                pts.append(tuple(b[0]))
+        cur = s[-1]
+    return np.array(pts)
+
+
+def reverse(start, segs):
+    """The same closed subpath, drawn the other way round."""
+    ends = [start] + [s[-1] for s in segs]
+    if ends[-1] != start:
+        segs, ends = segs + [('L', start)], ends + [start]
+    back = []
+    for i in range(len(segs) - 1, -1, -1):
+        s, p = segs[i], ends[i]
+        back.append(('L', p) if s[0] == 'L' else ('Q', s[1], p) if s[0] == 'Q' else ('C', s[2], s[1], p))
+    return start, back
+
+
+def path_of(d, evenodd=False):
+    """A matplotlib Path in the units of SVG path data d (y down). Matplotlib fills by the nonzero rule, so for evenodd
+    each subpath is turned so that it winds the other way from the subpaths it lies in, which keeps the holes."""
+    subs = [s for s in subpaths(d) if s[1]]
+    if evenodd and len(subs) > 1:
+        polys = [polygon(*s) for s in subs]
+        area = [np.sum(p[:, 0] * np.roll(p[:, 1], -1) - np.roll(p[:, 0], -1) * p[:, 1]) for p in polys]
+        for i, s in enumerate(subs):
+            depth = sum(Path(polys[j]).contains_point(polys[i][0]) for j in range(len(subs)) if j != i)
+            if (area[i] > 0) != (depth % 2 == 0):
+                subs[i] = reverse(*s)
+    verts, codes = [], []
+    for start, segs in subs:
+        verts.append(start)
+        codes.append(Path.MOVETO)
+        for s in segs:
+            verts.extend(s[1:])
+            codes.extend({'L': [Path.LINETO], 'Q': [Path.CURVE3] * 2, 'C': [Path.CURVE4] * 3}[s[0]])
+        verts.append(start)
+        codes.append(Path.CLOSEPOLY)
+    return Path(np.array(verts, dtype=float).reshape(-1, 2), codes or None)
 
 
 def tokens(s):
@@ -88,7 +262,8 @@ def part(body, ln, errs):
     if kind not in KINDS:
         errs.append((ln, f'unknown part kind "{kind}": use card, box, circle, text or glyph'))
         kind = 'box'
-    n = {'kind': kind, 'color': 'grey', 'texts': [], 'opts': {}, 'glyph': None, 'line': ln}
+    n = {'kind': kind, 'color': 'grey', 'texts': [], 'opts': {}, 'glyph': None, 'line': ln, 'checks': []}
+    named_icon = False
     for tok in t[1:]:
         if tok[0] == 'q':
             n['texts'].append(tok[1])
@@ -98,6 +273,14 @@ def part(body, ln, errs):
                 errs.append((ln, f'unknown option "{tok[1]}" for a {kind}' + (f': use {use}' if use else '')))
             elif tok[1] == 'glyph' and tok[2] not in GLYPHS:
                 errs.append((ln, f'unknown glyph "{tok[2]}": use {", ".join(GLYPHS)}'))
+            elif tok[1] == 'icon':  # a name that is not there is a check, and the part is drawn without an icon
+                named_icon = True
+                key, close = find_icon(tok[2])
+                if key:
+                    n['opts']['icon'] = key
+                else:
+                    n['checks'].append(f'no icon "{tok[2]}"' + (f'; close: {", ".join(close)}' if close else
+                                                                 ': write another plain noun'))
             else:
                 n['opts'][tok[1]] = tok[2]
         elif tok[1].startswith('"'):
@@ -116,6 +299,8 @@ def part(body, ln, errs):
                           'glyph': 'a glyph has at most one quoted caption'}.get(kind, f'a {kind} has one quoted label')))
     if kind == 'glyph' and n['glyph'] is None:
         errs.append((ln, f'name the glyph: {", ".join(GLYPHS)}'))
+    if named_icon and 'glyph' in n['opts']:
+        errs.append((ln, 'a card has a glyph or an icon, not both'))
     for s in n['texts'] + [n['opts'].get('w', ''), n['opts'].get('badge', '')]:
         errs += [(ln, r) for r in text_errors(s)]
     return n
@@ -299,6 +484,8 @@ def natural(n):
         w += measure(o['w'], PT['w'])[0] + 8 if 'w' in o else 0
         if 'glyph' in o:
             return max(w, GLYPHS[o['glyph']][0] + 8), 58
+        if 'icon' in o:
+            return max(w, ICON + 8), 58
         return w, 24
     if k == 'circle':
         d = max(measure(t[0], PT['circle'])[0] + 8, 18)
@@ -309,7 +496,7 @@ def natural(n):
     if k == 'text':
         w, h = measure(t[0], PT['text'])
         return w + 6, max(14, h + 4)
-    return measure(t[0], PT['box'])[0] + 12, 15
+    return measure(t[0], PT['box'])[0] + 12 + (BOXICON + 3 if 'icon' in o else 0), 15
 
 
 def band(p):
@@ -479,6 +666,16 @@ DRAW_GLYPH = {'tree': g_tree, 'cube': g_cube, 'fan': g_fan, 'interval': g_interv
               'bars': g_bars, 'line': g_line, 'noise': g_noise, 'trapezoid': g_trapezoid}
 
 
+def draw_icon(ax, key, rect, color):
+    """The icon as large as fits in rect, centred there."""
+    v = icons()['icons'][key]
+    bx, by, bw, bh = v['box']
+    x, y, w, h = fit(rect, bw / bh)
+    for i, d in enumerate(v['d']):
+        p = path_of(d, i in v.get('evenodd', ()))
+        ax.add_patch(PathPatch(Path((p.vertices - (bx, by)) * (w / bw) + (x, y), p.codes), fc=color, ec='none', zorder=5))
+
+
 def badge(ax, x, y, label, color):
     ax.add_patch(Circle((x, y), 5.2, fc=COLORS[color][0], ec='none', zorder=6))
     ax.text(x, y, label, ha='center', va='center', color='white', fontsize=PT['badge'], weight='bold', zorder=7)
@@ -518,6 +715,11 @@ def draw_node(ax, n, rect):
     else:
         ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle='round,pad=0,rounding_size=2.5', fc=pal[1], ec=pal[0],
                                     lw=0.7, zorder=4))
+        if k == 'box' and 'icon' in o:  # the icon and the label side by side, centred
+            gx = x + (w - BOXICON - 3 - measure(t[0], PT['box'])[0]) / 2
+            draw_icon(ax, o['icon'], (gx, y + (h - BOXICON) / 2, BOXICON, BOXICON), pal[0])
+            ax.text(gx + BOXICON + 3, y + h / 2, t[0], ha='left', va='center', fontsize=PT['box'], color=INK, zorder=5)
+            return
         if k == 'box':
             ax.text(x + w / 2, y + h / 2, t[0], ha='center', va='center', fontsize=PT['box'], color=INK, zorder=5)
             return
@@ -526,14 +728,17 @@ def draw_node(ax, n, rect):
             badge(ax, x + 9, y + 8, o['badge'], n['color'])
             tx += 11
         ax.text(tx, y + 8, t[0], va='center', fontsize=PT['title'], weight='bold', color=pal[2], zorder=5)
-        g = 'glyph' in o
+        g = 'glyph' in o or 'icon' in o
         if len(t) > 1:
             ax.text(x + w / 2 if g else x + 6, y + h - 6, t[1], va='center', ha='center' if g else 'left',
                     fontsize=PT['sub'], color=MUTED, zorder=5)
         if 'w' in o:
             ax.text(x + w - 6, y + h / 2, o['w'], ha='right', va='center', fontsize=PT['w'], color=INK, zorder=5)
-        if g:
+        if 'glyph' in o:
             DRAW_GLYPH[o['glyph']](ax, (x + 4, y + 14, w - 8, h - 28), pal)
+        elif 'icon' in o:
+            s = min(ICON, w - 8, h - 28)
+            draw_icon(ax, o['icon'], (x + (w - s) / 2, y + 14 + (h - 28 - s) / 2, s, s), pal[0])
 
 
 def side(r, o):
@@ -661,6 +866,8 @@ def main(argv):
         base = os.path.join(out_dir, f'{stem}-{n}')
         segs, missing = draw(spec, geo, base)
         print(f'ok      figure {n}  {round(geo["W"] / MM)} x {round(geo["H"] / MM)} mm  {base}.pdf (also .svg and .png)')
+        for ln, c in sorted((nd['line'], c) for nd in spec['nodes'].values() for c in nd['checks']):
+            print(f'check   figure {n}  line {ln}: {c}')
         extra = sorted(numbers(label_text(spec)) - prose, key=float)
         if extra:
             print(f'check   figure {n}  numbers not in the text: {", ".join(extra)}')

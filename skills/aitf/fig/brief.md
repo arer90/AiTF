@@ -10,7 +10,8 @@ FIGURES: at most 2, only where a figure explains a structure or a process better
     in  enc  .
     .   enc  out
   end
-- One card per part, with its facts: `id: card blue "Name" "what it does; size or count with its unit"`. Options: `w="$a$"` (a weight or value at the right), `badge=A1`, `glyph=tree`.
+- One card per part, with its facts: `id: card blue "Name" "what it does; size or count with its unit"`. Options: `w="$a$"` (a weight or value at the right), `badge=A1`, `glyph=tree` or `icon=microphone` (a picture named by a plain noun; a box takes one too).
+- Steps of a process go in one row, left to right, with `badge=1`, `badge=2` and so on; use `width 183` for four steps or more.
 - Other parts: `id: box grey "label"`, `id: circle navy "$\Sigma$"`, `id: text "$y = f(x)$"`, `id: glyph fan "caption"`.
 - Glyphs: tree, cube, fan, interval, timeline, bars, line, noise, trapezoid.
 - Colors: orange, blue, grey, green, navy, red, purple. One color per kind of part, named in the panel's legend: `legend blue "learned" | orange "fixed"`.
