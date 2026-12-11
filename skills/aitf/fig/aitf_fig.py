@@ -280,7 +280,7 @@ def part(body, ln, errs):
                     n['opts']['icon'] = key
                 else:
                     n['checks'].append(f'no icon "{tok[2]}"' + (f'; close: {", ".join(close)}' if close else
-                                                                 ': write another plain noun'))
+                                                                 ': write a plain English noun'))
             else:
                 n['opts'][tok[1]] = tok[2]
         elif tok[1].startswith('"'):

@@ -520,7 +520,7 @@ ok "figbrief: without Python and matplotlib, the Mermaid line" [ "$(AITF_PYTHON=
 ok "figbrief: one card per part, with its facts" has "$FB/brief.md" "One card per part"
 ok "figbrief: a figure shows only what the text states" has "$FB/brief.md" "A figure shows only what the text states"
 ok "figbrief: a verdict mark keeps its word" has "$FB/brief.md" "verdict mark"
-ok "figbrief: a picture is named by a plain noun" has "$FB/brief.md" "icon=microphone"
+ok "figbrief: each step card gets an icon (an English noun, two words joined with -), on its own line and not as a card option" sh -c 'grep -qF "Give each step card an icon" "$1" && grep -qF "plain English noun" "$1" && grep -qF "icon=microphone" "$1" && grep -qF "icon=heart-monitor" "$1" && ! grep -q "Options:.*icon=" "$1"' _ "$FB/brief.md"
 ok "figbrief: the steps of a process go in one row" has "$FB/brief.md" "Steps of a process go in one row"
 ok "icons: only Material Symbols and Health Icons, each with its license file" sh -c '[ -s "$1/LICENSE-material-symbols.txt" ] && [ -s "$1/LICENSE-healthicons.txt" ] && [ "$(grep -oE "\"from\":\"[a-z-]+:" "$1/icons.json" | sort -u | tr -d "\n")" = "\"from\":\"healthicons:\"from\":\"material-symbols:" ]' _ "$FB"
 ok "detect: says when journal figures cannot be drawn, and how to get them" row "$(AITF_PYTHON=/nonexistent "$SH" detect)" '^figures +Mermaid only.*pip install matplotlib'
@@ -557,7 +557,7 @@ ok "render: needs a document" no "$SH" render
 FIGPY=
 for p in python3 python; do "$p" -c 'import matplotlib' >/dev/null 2>&1 && { FIGPY=$p; break; }; done
 if [ -z "$FIGPY" ]; then
-  echo "skipped 36 tests of render: no Python 3 with matplotlib on this machine"
+  echo "skipped 37 tests of render: no Python 3 with matplotlib on this machine"
 else
   ok "figbrief: with matplotlib, the aitf-fig instructions" [ "$("$SH" figbrief 2>/dev/null)" = "$(cat "$FB/brief.md")" ]
   out=$("$SH" render docs/a.md)
@@ -737,6 +737,8 @@ EOF
   ok "render: icons are vector paths, not images" sh -c '[ -s "$1" ] && ! grep -qF "/Subtype /Image" "$1"' _ docs/figures/h-1.pdf
   printf '```aitf-fig\ngrid\n  a\nend\na: card blue "Input" icon=microphon\n```\n' >docs/i.md
   ok "render: an icon name that is not there is named, with the close names" row "$("$SH" render docs/i.md)" '^check +figure 1 +line 4: no icon "microphon"; close: microphone'
+  printf '```aitf-fig\ngrid\n  a\nend\na: card blue "Input" icon=마이크\n```\n' >docs/k.md
+  ok "render: an icon name in another language asks for an English noun" row "$("$SH" render docs/k.md)" '^check +figure 1 +line 4: no icon "마이크": write a plain English noun'
   printf '```aitf-fig\ngrid\n  a  b\nend\na: circle navy "x" icon=microphone\nb: card blue "B" glyph=tree icon=microphone\n```\n' >docs/j.md
   out=$("$SH" render docs/j.md)
   ok "render: an icon on a circle is refused" row "$out" '^FAILED +figure 1 +line 4: unknown option "icon" for a circle'
