@@ -10,6 +10,7 @@
 #   aitf.sh ask <role> <prompt> <answer>  one call
 #   aitf.sh run <dir>                     every <role>.prompt.md in <dir>, in parallel -> <role>.answer.md
 #   aitf.sh pack <dir> [title]            anonymize <dir>/*.answer.md -> <dir>/pack/all.md, for-<role>.md, labels.tsv
+#   aitf.sh fig <run-dir>                 the run as a Mermaid flowchart: round, role, AI, ok or FAILED, bytes, seconds
 #
 # A role is a line "<role> = <provider> [model] [effort]" in roles.conf; "-" keeps the CLI's own default.
 # Providers: claude | codex | agy (login) - ollama (local) - gdr (Gemini Deep Research API, paid).
@@ -24,6 +25,9 @@
 # A prompt that holds key-shaped text (an API key, a private key) is not sent.
 # run prints one line per role: ok or FAILED, the provider, model and effort, and the bytes sent and received. The reason
 #   shown for a failure is the last line of the CLI's log that names an error, a limit, a denial or a timeout.
+# Every call adds a line to calls.tsv next to its prompt: role, AI, exit code, bytes sent, bytes received, seconds.
+#   fig draws those lines and, as the host's own, each answer file of a round with no sent prompt beside it. <run-dir>
+#   is the directory that holds the round directories. A prompt that was not sent is no call and is not drawn.
 # Prompts and answers in <project>/.aitf/ stay out of git: run, ask and pack write a .gitignore there if it has none.
 # pack gives a role the same label in every round directory of a run, and writes "./" where an answer has the
 #   absolute path of <project>; the answer files stay as they are.
@@ -189,7 +193,7 @@ call() { # call <provider> <model> <effort> <prompt-file> <answer-file> <write: 
 }
 
 ask() { # ask <role> <prompt-file> <answer-file>
-  local role=$1 in=$2 out=$3 d spec p m e w='' sent t n=0 rc pid k
+  local role=$1 in=$2 out=$3 d spec p m e w='' sent t n=0 rc pid k t0=$SECONDS
   [ -r "$in" ] || { echo "FAILED $role: cannot read $in" >&2; return 2; }
   in=$(abspath "$in")
   out=$(abspath "$out")
@@ -238,6 +242,9 @@ ask() { # ask <role> <prompt-file> <answer-file>
     [ -n "$NORULES" ] || sent="$sent [log: $out.log]" # ping deletes its files, so it names no log
     echo "FAILED $role ($p, exit $rc): $sent" >&2
   fi
+  # ping keeps no files, so it records no call
+  [ -n "$NORULES" ] || printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$role" "$spec" "$rc" \
+    "$(bytes "${out%.answer.md}.sent.md")" "$(bytes "$out")" "$((SECONDS - t0))" >>"$d/calls.tsv"
   return $rc
 }
 
@@ -342,6 +349,61 @@ pack() { # pack <dir> [title]: label the answers A, B, C... without names
   done <"$d/pack/labels.tsv"
   rm -f "$d/pack/.one"
   echo "packed $(wc -l <"$d/pack/labels.tsv" | tr -d ' ') answers into $d/pack (who is who: labels.tsv)"
+}
+
+fig() { # fig <run-dir>: the run as a Mermaid flowchart, one group per round directory, drawn from what the rounds hold
+  local d=${1%/} r f s t b
+  s=$(
+    for r in "$d"/*/; do
+      r=${r%/}
+      t=$(
+        if [ -f "$r/calls.tsv" ]; then
+          while IFS= read -r f; do printf 'C\t%s\n' "$f"; done <"$r/calls.tsv"
+        fi
+        for f in "$r"/*.answer.md; do
+          [ -s "$f" ] || continue
+          b=${f%.answer.md}.sent.md
+          if [ -f "$b" ]; then b=$(bytes "$b"); else b=''; fi
+          printf 'A\t%s\t%s\t%s\n' "$(basename "$f" .answer.md)" "$(bytes "$f")" "$b"
+        done
+      )
+      if [ -n "$t" ]; then printf 'R\t%s\n%s\n' "${r##*/}" "$t"; fi
+    done
+  )
+  [ -n "$s" ] || { echo "no calls and no answers in the round directories of $d" >&2; return 2; }
+  # C is a call that ask recorded. A is an answer file, used when the round has no call of that role: with no sent
+  # prompt beside it the host wrote it, and with one an older aitf.sh made the call and kept no record.
+  # Color repeats what a node says in words: green for ok, red for FAILED, grey for the host's own answer.
+  printf '%s\n' "$s" | awk -F'\t' '
+    function clean(x) { gsub(/"|<|>|&|#|`|\\/, "", x); return x } # what would end or change a quoted label
+    BEGIN { print "```mermaid"; print "flowchart LR" }
+    $1 == "R" {
+      if (g) print "  end"
+      g++
+      n = 0
+      split("", last)
+      printf "  subgraph g%d[\"%s\"]\n", g, clean($2)
+    }
+    $1 == "C" {
+      id = "c" g "_" (++n)
+      printf "    %s[\"%s<br/>%s<br/>%s<br/>sent %d B<br/>answer %d B<br/>%d s\"]:::%s\n", id, clean($2), clean($3), \
+        ($4 == 0 ? "ok" : "FAILED, exit " clean($4)), $5, $6, $7, ($4 == 0 ? "ok" : "failed")
+      if ($2 in last) again = again "  " last[$2] " -. again .-> " id "\n"
+      last[$2] = id
+    }
+    $1 == "A" && !($2 in last) {
+      if ($4 == "") printf "    c%d_%d[\"%s<br/>this session<br/>answer %d B\"]:::host\n", g, ++n, clean($2), $3
+      else printf "    c%d_%d[\"%s<br/>call not recorded<br/>sent %d B<br/>answer %d B\"]\n", g, ++n, clean($2), $4, $3
+    }
+    END {
+      print "  end"
+      for (i = 1; i < g; i++) printf "  g%d --> g%d\n", i, i + 1
+      printf "%s", again
+      print "  classDef ok fill:#d4edda,stroke:#1e7e34,color:#000"
+      print "  classDef failed fill:#f8d7da,stroke:#b02a37,color:#000"
+      print "  classDef host fill:#e2e3e5,stroke:#6c757d,color:#000"
+      print "```"
+    }'
 }
 
 roles() { # roles [dir]
@@ -461,5 +523,6 @@ case ${1:-} in
   ask) [ $# -eq 4 ] || { usage; exit 2; }; ask "$2" "$3" "$4" ;;
   run) [ $# -eq 2 ] || { usage; exit 2; }; run "$2" ;;
   pack) [ $# -ge 2 ] || { usage; exit 2; }; pack "$2" "${3:-Answer}" ;;
+  fig) [ $# -eq 2 ] || { usage; exit 2; }; fig "$2" ;;
   *) usage; exit 2 ;;
 esac

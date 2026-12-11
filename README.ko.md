@@ -81,6 +81,37 @@ rules.skeptic = research                # 그 역할이 받을 규칙 주제
 | 다수결이 아니라 리더가 원문으로 확인 | 토론 중 맞는 답이 다수·동조에 밀려 틀린 답으로 바뀜 (Weng 2025, arXiv:2501.13381; Wynn 2025, arXiv:2509.05396; Yao 2025, arXiv:2509.23055) |
 | 추가 라운드는 최대 1회 | 토론이 다른 방법보다 안정적으로 낫지 않고 비용이 큼 (Smit 2023, arXiv:2311.17371) |
 
+### 그림
+
+그림은 기본으로 꺼져 있습니다. 요청에 `fig`라는 낱말을 넣으면 그 실행에서만 켜집니다. 예: `/deep_judge fig <대상>`.
+
+- **결과물 안의 그림**: 실행의 마지막 문서(판정 모드의 판정문, 조사 모드의 보고서, 작업 모드의 요약)에 Mermaid 그림이 2개까지, 그림마다 한 줄 설명과 함께 들어갑니다. 그림은 본문에 적힌 것만 보여 주고, 그림 안의 판정 표시는 색 점과 낱말을 그대로 둡니다. 이것은 문서를 쓰는 AI에게 주는 지시이므로, 모델이 그림을 빼거나 그려지지 않는 그림을 쓸 수 있습니다.
+- **실행 과정 그림**: 실행 폴더의 `process.md`입니다. `aitf.sh fig <실행 폴더>`가 기록만으로 그리며 AI를 호출하지 않습니다. 호출 하나가 상자 하나입니다: 역할, AI, `ok`(초록) 또는 `FAILED`(빨강), 보낸 바이트와 받은 바이트, 걸린 초. 점선 화살표는 같은 라운드에서 같은 역할을 다시 부른 호출을 잇습니다(예: 실패한 호출과 그 역할을 넘겨받은 호출). 회색 상자는 호스트가 라운드 폴더에 직접 쓴 답입니다. 호스트가 라운드 폴더 밖에서 한 일은 그리지 않습니다.
+
+호출은 `fig`를 주든 안 주든 라운드 폴더의 `calls.tsv`에 한 줄씩 기록되므로, 끝난 실행도 `aitf.sh fig <실행 폴더>`로 그릴 수 있습니다. 0.2.3 이하로 한 실행에는 이 기록이 없어서 상자에 `call not recorded`라고 나옵니다. 아래는 첫 라운드에서 Codex가 실패해 coder 역할을 Claude Sonnet이 넘겨받은 실행에서 이 명령이 내는 출력입니다(숫자는 예시).
+
+```mermaid
+flowchart LR
+  subgraph g1["r1-opinion"]
+    c1_1["researcher<br/>agy gemini-4-neon-high<br/>ok<br/>sent 14801 B<br/>answer 14258 B<br/>211 s"]:::ok
+    c1_2["coder<br/>codex gpt-6.2-astra high<br/>FAILED, exit 1<br/>sent 20246 B<br/>answer 0 B<br/>12 s"]:::failed
+    c1_3["coder<br/>claude sonnet<br/>ok<br/>sent 20246 B<br/>answer 9456 B<br/>127 s"]:::ok
+    c1_4["leader<br/>this session<br/>answer 10793 B"]:::host
+  end
+  subgraph g2["r2-exchange"]
+    c2_1["coder<br/>claude sonnet<br/>ok<br/>sent 41020 B<br/>answer 10287 B<br/>240 s"]:::ok
+    c2_2["researcher<br/>agy gemini-4-neon-high<br/>ok<br/>sent 36218 B<br/>answer 11597 B<br/>201 s"]:::ok
+    c2_3["leader<br/>this session<br/>answer 11001 B"]:::host
+  end
+  g1 --> g2
+  c1_2 -. again .-> c1_3
+  classDef ok fill:#d4edda,stroke:#1e7e34,color:#000
+  classDef failed fill:#f8d7da,stroke:#b02a37,color:#000
+  classDef host fill:#e2e3e5,stroke:#6c757d,color:#000
+```
+
+GitHub는 Mermaid 블록을 그림으로 그립니다([GitHub 문서](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)). Mermaid를 지원하지 않는 뷰어에서는 글자로 보입니다.
+
 ## 기본 규칙
 
 `aitf.sh`가 모든 호출 앞에 규칙을 붙입니다. `core`는 항상, 나머지는 역할에 따라 붙습니다.
@@ -118,7 +149,7 @@ AFFIRM과 REJECT에는 `[MEASURED]`나 `[INFERRED]`가 함께 붙습니다. 판�
 ### 스크립트가 강제하는 것과 지시일 뿐인 것
 
 - **`aitf.sh`와 각 CLI의 권한 설정이 강제하는 것**: 호출당 시간 제한(`AITF_TIMEOUT`), 웹 끄기(`AITF_SEARCH=0`), 피어는 파일을 쓰지 못하고 프로젝트 폴더만 읽음(스크립트 절의 표), `claude`·`codex` 피어에 MCP 도구 없음, 키 모양 문자열이 든 프롬프트는 보내지 않음, 파일 수정은 `AITF_WRITE`를 줄 때만.
-- **지시일 뿐이라 모델이 어길 수 있는 것**: 짧은 답(core A.0, A.2), 프롬프트의 OUTPUT 줄에 적는 최대 길이, 라운드 수 제한(판정 모드의 추가 라운드 1회, 작업 모드의 수정 라운드 2회), `quick`, 표시와 색 점, 칭찬 금지(A.10).
+- **지시일 뿐이라 모델이 어길 수 있는 것**: 짧은 답(core A.0, A.2), 프롬프트의 OUTPUT 줄에 적는 최대 길이, 라운드 수 제한(판정 모드의 추가 라운드 1회, 작업 모드의 수정 라운드 2회), `quick`, 표시와 색 점, 칭찬 금지(A.10), `fig`로 요청하는 결과물 안의 그림.
 - **없는 것**: 프롬프트와 답을 자동으로 줄이거나 요약하는 기능, 바이트·토큰 상한. 답은 통째로 넘깁니다. 스킬은 호스트에게 답을 프롬프트에 다시 쓰거나 요약해 넣지 말라고 지시합니다. `aitf.sh run`은 역할별로 보낸 바이트와 받은 바이트를 보여 주고, 토큰은 세지 않습니다.
 
 ### 보완한 규칙과 출처
@@ -198,6 +229,7 @@ aitf.sh rules <역할> [폴더]             그 역할이 받는 규칙
 aitf.sh ask <역할> <질문 파일> <답 파일>  한 번 호출
 aitf.sh run <폴더>                     폴더의 <역할>.prompt.md를 동시에 호출
 aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶음
+aitf.sh fig <실행 폴더>                 실행 과정을 기록에서 Mermaid 그림으로 그림
 ```
 
 `run`은 역할마다 한 줄을 냅니다: `ok` 또는 `FAILED`, 제공자·모델·effort, 보낸 바이트와 받은 바이트. 실패하면 CLI 로그에서 error, limit, denied, timed out이 들어 있는 마지막 줄(없으면 마지막 줄)과 로그 경로를 보여 줍니다.
@@ -236,7 +268,7 @@ aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶�
 bash tests/test.sh
 ```
 
-가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(195개 항목, AI를 호출하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
+가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(218개 항목, AI를 호출하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
 
 실제 CLI로 확인한 것 (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, 0.2.2 줄부터는 1.5.29):
 
@@ -257,10 +289,11 @@ bash tests/test.sh
 | 기본 역할로 `/deep_judge` 전체 실행 (0.2.3) | 짧은 Python 함수에 대한 주장을 판정, Claude Opus를 피어 리더로 호출: AI 3개, 호출 7회 모두 응답, 229초 (의견 → 익명 평가 → 판정). 판정문의 주장은 호스트가 Python 3.9와 3.14에서 직접 실행해 모두 확인했고, 점수 표는 재계산과 일치. 0.2.3 제한 아래에서 Codex 피어는 파일을 읽고 Python을 실행하고 웹 검색을 함 |
 | 라벨, 경로, coder의 effort (0.2.4) | 위 실행의 기록을 `aitf.sh pack`으로 다시 묶음: 이전에는 두 라운드에서 넘긴 파일에 프로젝트 절대 경로가 18번, 15번 있었고 같은 AI의 라벨이 라운드마다 달랐으나, 이후에는 0번이고 두 라운드의 라벨이 같음. Codex `coder` 역할의 `ping`: Codex 기록에 effort `high`가 남음 (위 실행의 Codex 호출 2회에는 effort가 없었음) |
 | 표시와 언어 (0.2.4) | 같은 주장 세 개(참 하나, 거짓 하나, 확인할 수 없는 것 하나)를 영어, 한국어, 일본어, 중국어로 써서 Claude Sonnet, Codex(effort low), Antigravity에 각각 보냄. core 규칙만, 웹 검색 끔: 12회 호출 모두 응답, 언어당 20\~22초. 12개 답 모두 표시 세 가지가 영어였고 색 점이 붙었으며 순서는 AFFIRM, REJECT, HOLD였음. AFFIRM과 REJECT에는 `[INFERRED]`가, HOLD에는 이유가 붙었고, 답은 요청한 언어였음. 영어가 아닌 답 9개에는 모두 범례 줄이 있었고, 그 낱말은 AI마다 달랐음. 보낸 양 98,913 B, 받은 양 5,343 B |
+| 그림 (0.2.4) | 위의 주장 세 개를 한국어 요청 하나로 쓰고 `fig`가 더하는 `FIGURES` 줄을 넣어 Claude Opus, Codex(effort low), Antigravity에 보냄. 웹 검색 끔: 3회 호출 모두 응답, 10초·12초·44초. 답마다 Mermaid 그림 1개와 그 아래 설명 한 줄이 있었고, 라벨은 모두 큰따옴표 안에 있었으며, 그림 안의 표시 세 가지에 색 점이 붙어 있었음. 그림 3개와, 그 실행의 기록으로 `aitf.sh fig`가 만든 `process.md`를 Mermaid 렌더러(mermaid.ink)가 모두 그렸음(HTTP 200. 일부러 깨뜨린 그림은 400). 보낸 양 32,883 B, 받은 양 3,547 B |
 
 표의 처음 7줄은 0.2.0 초기 빌드에서 실행했고 그 뒤로 다시 실행하지 않았습니다. 이후 변경은 오프라인 테스트와 표의 그다음 줄들로 확인했습니다. 0.2.1에서는 그중 `install.sh`, `detect`, `ping`만, 0.2.2에서는 `ping`과 0.2.2 줄만, 0.2.3에서는 Codex `coder` 역할의 `ping`, 0.2.3 줄, `/deep_judge` 전체 실행 줄만, 0.2.4에서는 Codex `coder` 역할의 `ping`과 0.2.4 줄들만 다시 실행했습니다.
 
-확인하지 못한 것: `ollama`와 `gdr`의 실제 호출, 로그아웃 상태에서 `detect`가 내는 표시(둘 다 가짜 CLI로만 검사), ChatGPT 데스크톱 앱, Linux와 Windows에서의 실제 AI 호출, 한국어가 아닌 언어로 한 전체 실행(위의 언어 확인은 AI·언어마다 호출 1회), Antigravity에 MCP 서버를 설정했을 때 Antigravity 피어가 그것을 쓸 수 있는지(시험한 컴퓨터에는 설정된 서버가 없었음), 다른 CLI 버전에서도 위 제한이 같은지, Linux와 Windows에서 Codex 피어의 읽기 제한이 동작하는지(macOS에서만 확인).
+확인하지 못한 것: `ollama`와 `gdr`의 실제 호출, 로그아웃 상태에서 `detect`가 내는 표시(둘 다 가짜 CLI로만 검사), ChatGPT 데스크톱 앱, Linux와 Windows에서의 실제 AI 호출, 한국어가 아닌 언어로 한 전체 실행(위의 언어 확인은 AI·언어마다 호출 1회), Antigravity에 MCP 서버를 설정했을 때 Antigravity 피어가 그것을 쓸 수 있는지(시험한 컴퓨터에는 설정된 서버가 없었음), 다른 CLI 버전에서도 위 제한이 같은지, Linux와 Windows에서 Codex 피어의 읽기 제한이 동작하는지(macOS에서만 확인). `fig`를 준 모드별 전체 실행(위의 확인은 AI마다 호출 1회)과, 각 호스트의 대화 창에서 그림이 어떻게 보이는지도 확인하지 못했습니다.
 
 ## 한계와 주의
 

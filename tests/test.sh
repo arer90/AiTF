@@ -111,6 +111,8 @@ ok "rules: researcher gets research" has "$CALLS/MARK-researcher.prompt" "(resea
 ok "rules: presenter gets present" has "$CALLS/MARK-presenter.prompt" "(present)"
 ok "rules: come before the task" [ "$(grep -n '(core)' "$CALLS/MARK-coder.prompt" | head -1 | cut -d: -f1)" -lt "$(grep -n 'MARK-coder' "$CALLS/MARK-coder.prompt" | cut -d: -f1)" ]
 ok "run: assembled prompt is kept" has "$R/coder.sent.md" "MARK-coder"
+ok "calls: run records one line per call" [ "$(wc -l <"$R/calls.tsv" | tr -d ' ')" -eq 4 ]
+ok "calls: a line holds the role, the AI, the exit code, the bytes and the seconds" row "$(cat "$R/calls.tsv")" "^coder	codex gpt-6.2-astra high	0	$(wc -c <"$R/coder.sent.md" | tr -d ' ')	$(wc -c <"$R/coder.answer.md" | tr -d ' ')	[0-9]+\$"
 
 # 3. overrides: run dir > parent of a round dir > project > user > shipped
 mkdir -p "$HOME/.config/aitf/rules" .aitf/rules
@@ -458,6 +460,55 @@ ok "marks: the marks stay in English in every language, with a legend" has "$RUL
 ok "marks: no praise and no unsupported intensifiers (A.10)" has "$RULES/core.md" "10. No praise, flattery or unsupported intensifiers"
 ok "marks: the modes ask for the marks" [ "$(grep -lF -- '[+ AFFIRM]' "$MODES"/judge.md "$MODES"/research.md | wc -l | tr -d ' ')" -eq 2 ]
 ok "marks: the older words are gone from the rules and the modes" no grep -rqE 'supported, wrong|supported / wrong|Check needed:|\[measured\]|contradiction fixed|stays "?unresolved' "$RULES" "$MODES"
+
+# 20. fig: a run as a Mermaid flowchart, drawn from what each round directory holds (calls.tsv and the answers)
+cd "$T/proj" || exit 1
+export HOME="$T/home"
+F=runs/fig
+prompts "$F/r1-work" leader coder
+printf 'MARK-figfail STUB-FAIL\n' >"$F/r1-work/researcher.prompt.md"
+"$SH" run "$F/r1-work" >/dev/null 2>&1
+echo "researcher = claude sonnet" >"$F/roles.conf" # the role that failed goes to another AI and is asked again
+printf 'MARK-figredo\n' >"$F/r1-work/researcher.prompt.md"
+"$SH" ask researcher "$F/r1-work/researcher.prompt.md" "$F/r1-work/researcher.answer.md"
+prompts "$F/r2-eval" leader
+"$SH" run "$F/r2-eval" >/dev/null
+printf 'written by the host\n' >"$F/r2-eval/presenter.answer.md" # an answer with no call: the host wrote it in its own session
+mkdir -p "$F/r3-verdict" "$F/material"                            # a round of the host alone, and a directory that is no round
+printf 'the verdict\n' >"$F/r3-verdict/leader.answer.md"
+out=$("$SH" fig "$F")
+rc=$?
+ok "fig: exit 0" [ $rc -eq 0 ]
+ok "fig: a Mermaid flowchart in a fenced block" [ "$(printf '%s\n' "$out" | sed -n '1p;2p;$p' | tr '\n' '|')" = '```mermaid|flowchart LR|```|' ]
+ok "fig: one group per round directory" [ "$(printf '%s\n' "$out" | grep -c '^  subgraph g[123]\["r[123]-')" -eq 3 ]
+ok "fig: a directory that is no round gets no group" no row "$out" 'material'
+ok "fig: the rounds are joined in order" [ "$(printf '%s\n' "$out" | grep -cE '^  g(1 --> g2|2 --> g3)$')" -eq 2 ]
+ok "fig: one node per call, 4 in round 1 and 1 in round 2" [ "$(printf '%s\n' "$out" | grep -cE '^    c[12]_[0-9]+\[".*:::(ok|failed)$')" -eq 5 ]
+ok "fig: an answer with no call is the host's own" row "$out" "^    c2_[0-9]+\\[\"presenter<br/>this session<br/>answer $(wc -c <"$F/r2-eval/presenter.answer.md" | tr -d ' ') B\"\\]:::host\$"
+ok "fig: an answer that came from a call is not drawn a second time" [ "$(printf '%s\n' "$out" | grep -c ':::host$')" -eq 2 ]
+ok "fig: a failed call is red and says FAILED with the exit code" row "$out" 'researcher<br/>agy gemini-4-neon-high<br/>FAILED, exit 3<br/>sent [0-9]+ B<br/>answer 0 B<br/>[0-9]+ s"\]:::failed$'
+ok "fig: the call that answered is green and says ok, with the AI that answered" row "$out" 'researcher<br/>claude sonnet<br/>ok<br/>sent [0-9]+ B<br/>answer [0-9]+ B<br/>[0-9]+ s"\]:::ok$'
+ok "fig: the second call of a role is tied to its first" row "$out" '^  c1_[0-9]+ -\. again \.-> c1_[0-9]+$'
+ok "fig: the colors are defined once each" [ "$(printf '%s\n' "$out" | grep -cE '^  classDef (ok|failed|host) fill:#[0-9a-f]{6},stroke:#[0-9a-f]{6},color:#000$')" -eq 3 ]
+mkdir -p runs/oldfig/r1 # a round that an older aitf.sh ran: a prompt was sent, an answer came, and no call was recorded
+printf 'sent\n' >runs/oldfig/r1/coder.sent.md
+printf 'answer\n' >runs/oldfig/r1/coder.answer.md
+ok "fig: an answer to a sent prompt with no record is not taken for the host's" row "$("$SH" fig runs/oldfig)" '^    c1_1\["coder<br/>call not recorded<br/>sent 5 B<br/>answer 7 B"\]$'
+mkdir -p 'runs/qfig/r1-a&b#c' # a label keeps no character that would end or change a quoted Mermaid label
+printf 'x\n' >'runs/qfig/r1-a&b#c/leader.answer.md'
+ok "fig: a label is cleaned" row "$("$SH" fig runs/qfig)" '^  subgraph g1\["r1-abc"\]$'
+mkdir -p runs/nofig/r1
+: >runs/nofig/r1/leader.answer.md
+ok "fig: a run with no call and no answer is an error" no "$SH" fig runs/nofig
+
+# 21. fig as an argument of a run: off by default, one fixed line for the last document, and the hints name it
+SK="$REPO/skills/aitf/SKILL.md"
+ok "fig: figures are off unless the request has the argument" has "$SK" "Off by default. Only when the request has the argument \`fig\`"
+ok "fig: the line that asks for figures goes to the last document only" has "$SK" "in the prompt of the run's last document only"
+ok "fig: the line itself" has "$SK" "FIGURES: at most 2 Mermaid figures, each in a code block marked mermaid with a one-line caption under it"
+ok "fig: the figure of the run is saved in the run directory" has "$SK" "save the output of \`aitf.sh fig <run-dir>\` as \`<run-dir>/process.md\`"
+ok "fig: the skill and the four commands that start a run name it in their hints" [ "$(grep -l -- 'argument-hint: .*\[fig\]' "$SK" "$REPO"/commands/*.md | wc -l | tr -d ' ')" -eq 5 ]
+ok "fig: the setup commands do not" no grep -q -- '\[fig\]' "$REPO/commands/deep_setup.md" "$REPO/commands/model_change.md"
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

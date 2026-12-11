@@ -81,6 +81,37 @@ rules.skeptic = research                # そのロールが受け取るルー�
 | 多数決ではなくリーダーが原文で確認する | 討論中に正しい回答が多数・同調に押されて誤った回答に変わる (Weng 2025, arXiv:2501.13381; Wynn 2025, arXiv:2509.05396; Yao 2025, arXiv:2509.23055) |
 | 追加ラウンドは最大 1 回 | 討論は他の方法より安定して優れているわけではなく、コストが大きい (Smit 2023, arXiv:2311.17371) |
 
+### 図
+
+図は既定でオフです。依頼に `fig` という語を入れると、その実行だけオンになります。例:`/deep_judge fig <対象>`。
+
+- **結果の中の図**:実行の最後の文書(判定モードの判定文、調査モードのレポート、作業モードの要約)に、Mermaid の図が 2 つまで、それぞれ 1 行の説明付きで入ります。図は本文に書かれていることだけを示し、図の中の判定マークは色の丸と語をそのまま保ちます。これは文書を書く AI への指示なので、モデルが図を省いたり、描画できない図を書いたりすることがあります。
+- **実行過程の図**:実行フォルダーの `process.md` です。`aitf.sh fig <実行フォルダー>` が記録だけから描き、AI は呼び出しません。呼び出し 1 回が箱 1 つです:ロール、AI、`ok`(緑)または `FAILED`(赤)、送信バイト数と受信バイト数、秒数。点線の矢印は、同じラウンドで同じロールをもう一度呼び出したものをつなぎます(例:失敗した呼び出しと、そのロールを引き継いだ呼び出し)。灰色の箱は、ホストがラウンドのフォルダーに自分で書いた回答です。ホストがラウンドのフォルダーの外で行ったことは描きません。
+
+呼び出しは `fig` の有無にかかわらず、ラウンドのフォルダーの `calls.tsv` に 1 行ずつ記録されるので、終わった実行も `aitf.sh fig <実行フォルダー>` で描けます。0.2.3 以前で行った実行にはこの記録がないため、箱には `call not recorded` と表示されます。以下は、最初のラウンドで Codex が失敗し、coder ロールを Claude Sonnet が引き継いだ実行で、このコマンドが出力するものです(数値は例)。
+
+```mermaid
+flowchart LR
+  subgraph g1["r1-opinion"]
+    c1_1["researcher<br/>agy gemini-4-neon-high<br/>ok<br/>sent 14801 B<br/>answer 14258 B<br/>211 s"]:::ok
+    c1_2["coder<br/>codex gpt-6.2-astra high<br/>FAILED, exit 1<br/>sent 20246 B<br/>answer 0 B<br/>12 s"]:::failed
+    c1_3["coder<br/>claude sonnet<br/>ok<br/>sent 20246 B<br/>answer 9456 B<br/>127 s"]:::ok
+    c1_4["leader<br/>this session<br/>answer 10793 B"]:::host
+  end
+  subgraph g2["r2-exchange"]
+    c2_1["coder<br/>claude sonnet<br/>ok<br/>sent 41020 B<br/>answer 10287 B<br/>240 s"]:::ok
+    c2_2["researcher<br/>agy gemini-4-neon-high<br/>ok<br/>sent 36218 B<br/>answer 11597 B<br/>201 s"]:::ok
+    c2_3["leader<br/>this session<br/>answer 11001 B"]:::host
+  end
+  g1 --> g2
+  c1_2 -. again .-> c1_3
+  classDef ok fill:#d4edda,stroke:#1e7e34,color:#000
+  classDef failed fill:#f8d7da,stroke:#b02a37,color:#000
+  classDef host fill:#e2e3e5,stroke:#6c757d,color:#000
+```
+
+GitHub は Mermaid のブロックを図として描画します([GitHub ドキュメント](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams))。Mermaid に対応していないビューアーでは、テキストとして表示されます。
+
 ## 基本ルール
 
 `aitf.sh` がすべての呼び出しの先頭にルールを付けます。`core` は常に、残りはロールに応じて付きます。
@@ -118,7 +149,7 @@ AFFIRM と REJECT には `[MEASURED]` か `[INFERRED]` が付きます。判定�
 ### スクリプトが強制することと、指示にすぎないこと
 
 - **`aitf.sh` と各 CLI の権限設定が強制すること**:呼び出しごとの時間制限(`AITF_TIMEOUT`)、Web のオフ(`AITF_SEARCH=0`)、ピアはファイルを書けず、プロジェクトフォルダーだけを読む(スクリプトの節の表)、`claude` と `codex` のピアに MCP ツールなし、キー形式の文字列を含むプロンプトは送らない、ファイルの編集は `AITF_WRITE` を指定したときだけ。
-- **指示にすぎず、モデルが破ることがあること**:短い回答(core A.0、A.2)、プロンプトの OUTPUT 行に書く最大の長さ、ラウンド数の上限(判定モードの追加ラウンド 1 回、作業モードの修正ラウンド 2 回)、`quick`、マークと色の丸、称賛の禁止(A.10)。
+- **指示にすぎず、モデルが破ることがあること**:短い回答(core A.0、A.2)、プロンプトの OUTPUT 行に書く最大の長さ、ラウンド数の上限(判定モードの追加ラウンド 1 回、作業モードの修正ラウンド 2 回)、`quick`、マークと色の丸、称賛の禁止(A.10)、`fig` で求める結果の中の図。
 - **ないもの**:プロンプトや回答を自動で短くする、または要約する機能、バイト数やトークン数の上限。回答はそのまま渡します。スキルはホストに、回答をプロンプトに書き写したり要約して入れたりしないよう指示しています。 `aitf.sh run` はロールごとに送信バイト数と受信バイト数を表示します。トークン数は数えません。
 
 ### 補完したルールと出典
@@ -198,6 +229,7 @@ aitf.sh rules <ロール> [フォルダー]   そのロールが受け取るル�
 aitf.sh ask <ロール> <質問ファイル> <回答ファイル>  1 回呼び出す
 aitf.sh run <フォルダー>              フォルダーの <ロール>.prompt.md を同時に呼び出す
 aitf.sh pack <フォルダー> [タイトル]  回答を A、B、C に匿名化してまとめる
+aitf.sh fig <実行フォルダー>          実行の過程を記録から Mermaid の図にする
 ```
 
 `run` はロールごとに 1 行を出力します:`ok` または `FAILED`、プロバイダー・モデル・effort、送信バイト数と受信バイト数。失敗した場合は、CLI のログのうち error、limit、denied、timed out を含む最後の行(なければ最後の行)と、ログのパスを表示します。
@@ -236,7 +268,7 @@ aitf.sh pack <フォルダー> [タイトル]  回答を A、B、C に匿名化�
 bash tests/test.sh
 ```
 
-スタブ CLI で `aitf.sh` と `install.sh` を検査します(195 項目、AI は呼び出しません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
+スタブ CLI で `aitf.sh` と `install.sh` を検査します(218 項目、AI は呼び出しません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
 
 実際の CLI で確認したこと (2026-12-11、macOS 27.2.1、bash 3.2.57、Claude Code 2.1.341、Codex CLI 0.175.0、Antigravity CLI 1.5.28、0.2.2 の行以降は 1.5.29):
 
@@ -257,10 +289,11 @@ bash tests/test.sh
 | デフォルトのロールで `/deep_judge` を全体実行 (0.2.3) | 短い Python 関数についての主張を判定、Claude Opus をピアのリーダーとして呼び出し:AI 3 つ、呼び出し 7 回すべて応答、229 秒(意見 → 匿名評価 → 判定)。判定文の主張はホストが Python 3.9 と 3.14 で実行してすべて確認でき、スコア表は再計算と一致。0.2.3 の制限のもとで Codex ピアはファイルを読み、Python を実行し、Web 検索を行った |
 | ラベル、パス、coder の effort (0.2.4) | 上の実行の記録を `aitf.sh pack` でまとめ直した:以前は 2 つのラウンドで渡したファイルにプロジェクトの絶対パスが 18 回と 15 回あり、同じ AI のラベルがラウンドごとに異なっていたが、以後は 0 回で、両ラウンドのラベルが同じ。Codex の `coder` ロールの `ping`:Codex の記録に effort `high` が残った(上の実行の Codex 呼び出し 2 回には effort がなかった) |
 | マークと言語 (0.2.4) | 同じ 3 つの主張(正しいもの 1 つ、誤ったもの 1 つ、確認できないもの 1 つ)を英語、韓国語、日本語、中国語で書き、Claude Sonnet、Codex(effort low)、Antigravity にそれぞれ送信。core ルールのみ、Web 検索オフ:12 回の呼び出しすべてが応答、1 言語あたり 20〜22 秒。12 件の回答すべてで、3 つのマークは英語で色の丸が付き、順序は AFFIRM、REJECT、HOLD。AFFIRM と REJECT には `[INFERRED]`、HOLD には理由が付き、回答は依頼の言語でした。英語以外の 9 件の回答にはすべて凡例の行があり、その語は AI ごとに異なりました。送信 98,913 B、受信 5,343 B |
+| 図 (0.2.4) | 上記の 3 つの主張を韓国語の依頼 1 件にまとめ、`fig` が加える `FIGURES` の行を入れて、Claude Opus、Codex(effort low)、Antigravity に送信。Web 検索オフ:3 回の呼び出しすべてが応答、10 秒・12 秒・44 秒。どの回答にも Mermaid の図が 1 つとその下に説明の行があり、ラベルはすべて二重引用符の中にあり、図の中の 3 つのマークには色の丸が付いていました。3 つの図と、その実行の記録から `aitf.sh fig` が作った `process.md` を、Mermaid のレンダラー(mermaid.ink)がすべて描画しました(HTTP 200。わざと壊した図は 400)。送信 32,883 B、受信 3,547 B |
 
 表の最初の 7 行は 0.2.0 の初期ビルドで実行し、その後は再実行していません。以降の変更はオフラインテストと表のそれ以降の行で確認しています。0.2.1 ではそのうち `install.sh`、`detect`、`ping` だけを、0.2.2 では `ping` と 0.2.2 の行だけを、0.2.3 では Codex の `coder` ロールの `ping`、0.2.3 の行、`/deep_judge` の全体実行の行だけを、0.2.4 では Codex の `coder` ロールの `ping` と 0.2.4 の各行だけを再実行しました。
 
-確認できていないこと:`ollama` と `gdr` の実際の呼び出し、ログアウト状態で `detect` が出す表示(どちらもスタブ CLI でのみ検査)、ChatGPT デスクトップアプリ、Linux と Windows での実際の AI 呼び出し、韓国語以外の言語での全体実行(上記の言語確認は AI・言語ごとに 1 回の呼び出し)、Antigravity に MCP サーバーを設定した場合に Antigravity ピアがそれを使えるかどうか(テストしたコンピューターには設定されたサーバーがなかった)、他の CLI バージョンでも上記の制限が同じかどうか、Linux と Windows で Codex ピアの読み取り制限が働くかどうか(macOS でのみ確認)。
+確認できていないこと:`ollama` と `gdr` の実際の呼び出し、ログアウト状態で `detect` が出す表示(どちらもスタブ CLI でのみ検査)、ChatGPT デスクトップアプリ、Linux と Windows での実際の AI 呼び出し、韓国語以外の言語での全体実行(上記の言語確認は AI・言語ごとに 1 回の呼び出し)、Antigravity に MCP サーバーを設定した場合に Antigravity ピアがそれを使えるかどうか(テストしたコンピューターには設定されたサーバーがなかった)、他の CLI バージョンでも上記の制限が同じかどうか、Linux と Windows で Codex ピアの読み取り制限が働くかどうか(macOS でのみ確認)。`fig` を付けたモードごとの全体実行(上記の確認は AI ごとに 1 回の呼び出し)と、各ホストのチャット画面で図がどう表示されるかも確認できていません。
 
 ## 制限と注意
 

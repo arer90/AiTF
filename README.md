@@ -81,6 +81,37 @@ Design rationale:
 | The leader checks the original sources instead of taking a majority vote | During debate, correct answers give way to the majority or to conformity and turn into wrong ones (Weng 2025, arXiv:2501.13381; Wynn 2025, arXiv:2509.05396; Yao 2025, arXiv:2509.23055) |
 | At most 1 extra round | Debate is not reliably better than other methods and is costly (Smit 2023, arXiv:2311.17371) |
 
+### Figures
+
+Figures are off by default. Add the word `fig` to a request to turn them on for that run, for example `/deep_judge fig <target>`.
+
+- **In the result**: the last document of the run (the verdict in judge mode, the report in research mode, the summary in task mode) gets up to 2 Mermaid figures, each with a one-line caption. A figure shows only what the text states, and a verdict mark in a figure keeps its color dot and its word. This is an instruction to the AI that writes the document: a model can leave the figure out, or write one that cannot be drawn.
+- **Of the run**: `process.md` in the run folder, drawn by `aitf.sh fig <run-dir>` from the records, with no call to an AI. One box per call: role, AI, `ok` (green) or `FAILED` (red), bytes sent and received, seconds. A dashed arrow joins a call to the next call of the same role in that round, for example a failed call and the call that took its role over. A grey box is an answer that the host wrote itself in a round folder. What the host did outside the round folders is not drawn.
+
+Each call is recorded as one line of `calls.tsv` in its round folder, with or without `fig`, so `aitf.sh fig <run-dir>` also draws a run that has ended. A run made with 0.2.3 or earlier has no such record, and its boxes say `call not recorded`. Below is what the command prints for a run in which Codex failed in the first round and Claude Sonnet took the coder role over (the numbers are examples).
+
+```mermaid
+flowchart LR
+  subgraph g1["r1-opinion"]
+    c1_1["researcher<br/>agy gemini-4-neon-high<br/>ok<br/>sent 14801 B<br/>answer 14258 B<br/>211 s"]:::ok
+    c1_2["coder<br/>codex gpt-6.2-astra high<br/>FAILED, exit 1<br/>sent 20246 B<br/>answer 0 B<br/>12 s"]:::failed
+    c1_3["coder<br/>claude sonnet<br/>ok<br/>sent 20246 B<br/>answer 9456 B<br/>127 s"]:::ok
+    c1_4["leader<br/>this session<br/>answer 10793 B"]:::host
+  end
+  subgraph g2["r2-exchange"]
+    c2_1["coder<br/>claude sonnet<br/>ok<br/>sent 41020 B<br/>answer 10287 B<br/>240 s"]:::ok
+    c2_2["researcher<br/>agy gemini-4-neon-high<br/>ok<br/>sent 36218 B<br/>answer 11597 B<br/>201 s"]:::ok
+    c2_3["leader<br/>this session<br/>answer 11001 B"]:::host
+  end
+  g1 --> g2
+  c1_2 -. again .-> c1_3
+  classDef ok fill:#d4edda,stroke:#1e7e34,color:#000
+  classDef failed fill:#f8d7da,stroke:#b02a37,color:#000
+  classDef host fill:#e2e3e5,stroke:#6c757d,color:#000
+```
+
+GitHub draws Mermaid blocks ([GitHub Docs](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)). A viewer without Mermaid support shows them as text.
+
 ## Built-in rules
 
 `aitf.sh` prepends the rules to every call: `core` always, the others by role.
@@ -118,7 +149,7 @@ AFFIRM and REJECT come with `[MEASURED]` or `[INFERRED]`. In a verdict the claim
 ### What the script enforces and what is only an instruction
 
 - **Enforced by `aitf.sh` and the CLIs' permission settings**: the time limit per call (`AITF_TIMEOUT`), web off (`AITF_SEARCH=0`), peers that cannot write files and read only the project folder (table under Script), no MCP tools for `claude` and `codex` peers, a prompt with key-shaped text is not sent, file edits only with `AITF_WRITE`.
-- **Instructions only, which a model can ignore**: short answers (core A.0, A.2), the maximum length that a prompt names in its OUTPUT line, the limit on rounds (one extra round in judge mode, two fix rounds in task mode), `quick`, the marks and color dots, no praise (A.10).
+- **Instructions only, which a model can ignore**: short answers (core A.0, A.2), the maximum length that a prompt names in its OUTPUT line, the limit on rounds (one extra round in judge mode, two fix rounds in task mode), `quick`, the marks and color dots, no praise (A.10), the figures that `fig` asks for in the result.
 - **Not there**: automatic shortening or summarizing of prompts and answers, and a cap on bytes or tokens. Answers are passed on whole: the skill tells the host never to retype or summarize an answer into a prompt. `aitf.sh run` prints the bytes sent and received per role; it does not count tokens.
 
 ### Added rules and their sources
@@ -198,6 +229,7 @@ aitf.sh rules <role> [dir]            the rules that role receives
 aitf.sh ask <role> <prompt> <answer>  one call
 aitf.sh run <dir>                     call every <role>.prompt.md in the folder at the same time
 aitf.sh pack <dir> [title]            anonymize the answers as A, B, C and bundle them
+aitf.sh fig <run-dir>                 draw a run as a Mermaid flowchart, from its records
 ```
 
 `run` prints one line per role: `ok` or `FAILED`, the provider, model and effort, and the bytes sent and received. For a failure it shows the last line of the CLI's log that names an error, a limit, a denial or a timeout (else the last line), and the path of the log.
@@ -236,7 +268,7 @@ These limits are set with each CLI's own permission features and were checked on
 bash tests/test.sh
 ```
 
-It checks `aitf.sh` and `install.sh` with stub CLIs (195 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
+It checks `aitf.sh` and `install.sh` with stub CLIs (218 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
 
 Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, and 1.5.29 from the 0.2.2 row on):
 
@@ -257,10 +289,11 @@ Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2
 | Full `/deep_judge` with the default roles (0.2.3) | A claim about a short Python function, with Claude Opus called as a peer leader: 3 AIs, 7 calls, all answered, 229 s (opinions → anonymous evaluation → verdict). Every claim in the verdict held when the host ran it in Python 3.9 and 3.14, and the score table matched a recalculation. Under the 0.2.3 limits the Codex peer read the file, ran Python and searched the web |
 | Labels, paths and the coder's effort (0.2.4) | The records of that run were packed again with `aitf.sh pack`: before, the absolute path of the project stood 18 and 15 times in the files passed on in the two rounds, and each AI had a different label in each round; after, 0 times, with the same label in both rounds. `ping` of the Codex `coder` role: Codex recorded the effort `high`, where the two Codex calls of that run had none |
 | Marks and languages (0.2.4) | The same three claims (one true, one false, one that cannot be checked) in English, Korean, Japanese and Chinese, each sent to Claude Sonnet, Codex (effort low) and Antigravity with the core rules only and web search off: 12 calls, all answered, 20 to 22 s per language. In all 12 answers the three marks were in English with their color dots, in the order AFFIRM, REJECT, HOLD; AFFIRM and REJECT carried `[INFERRED]`, HOLD carried its reason, and the answer was in the language of the request. The 9 answers that were not in English each had a legend line; its words differed between the AIs. 98,913 B sent, 5,343 B received |
+| Figures (0.2.4) | The three claims above in one request in Korean, with the `FIGURES` line that `fig` adds, sent to Claude Opus, Codex (effort low) and Antigravity with web search off: 3 calls, all answered, in 10, 12 and 44 s. Each answer had one Mermaid figure with a caption line under it, every label in double quotes, and the three marks in the figure with their color dots. A Mermaid renderer (mermaid.ink) drew all 3 figures and the `process.md` that `aitf.sh fig` made from the record of that run (HTTP 200; a figure broken on purpose got 400). 32,883 B sent, 3,547 B received |
 
 The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the rows after those. For 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again; for 0.2.2, only `ping` and the 0.2.2 row; for 0.2.3, only `ping` of the Codex `coder` role, the 0.2.3 row and the full `/deep_judge` row; for 0.2.4, only `ping` of the Codex `coder` role and the 0.2.4 rows.
 
-Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, a full run in a language other than Korean (the language check above was one call per AI and language), whether an Antigravity peer can use MCP servers set up in Antigravity (none was set up on the test computer), whether the limits above hold on other CLI versions, whether the read limit of Codex peers works on Linux and Windows (it was checked on macOS only).
+Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, a full run in a language other than Korean (the language check above was one call per AI and language), whether an Antigravity peer can use MCP servers set up in Antigravity (none was set up on the test computer), whether the limits above hold on other CLI versions, whether the read limit of Codex peers works on Linux and Windows (it was checked on macOS only). Also not checked: `fig` in a full run of each mode (the check above was one call per AI), and how the chat window of each host shows the figures.
 
 ## Limitations and cautions
 

@@ -1,7 +1,7 @@
 ---
 name: aitf
 description: AiTF (AI Task Force), a multi-AI task force. Gives Claude, Codex (ChatGPT), Antigravity (Gemini) and optional local or API models the roles leader, coder, researcher and presenter, runs them in parallel through their own login-based CLIs, has them evaluate each other's answers without names, and ends with one leader verdict. Use for deep research (deep_research, 심층, 심층분석), for judging a question, claim, plan, design or piece of work with several AIs (deep_judge, 판정, 평가, second opinion), or for role-split work on a task.
-argument-hint: "[research|judge|task|setup] <request> [role=provider:model:effort ...] [-codex] [-agy] [-claude] [quick] [+file <path>]"
+argument-hint: "[research|judge|task|setup] <request> [role=provider:model:effort ...] [-codex] [-agy] [-claude] [quick] [fig] [+file <path>]"
 ---
 
 # AiTF
@@ -48,6 +48,13 @@ OUTPUT: <sections, maximum length, language>
 Peers are read-only and cannot ask questions, so every prompt must stand alone. Peers read files only below the project directory (the one that holds `.aitf`); a `codex` peer also reads system folders (and everything in write mode), and an `agy` call that tries to read elsewhere fails with an empty answer: bring outside material in with `@include`, never as a path to read. Set `AITF_READ=all`, which lets `codex` peers read everywhere, only when the user says so.
 
 `aitf.sh` does not send a prompt that holds key-shaped text (an API key, a private key): the role is `FAILED` and the message names the line. Tell the user and take the text out. Set `AITF_SECRETS=allow` only when the user says so.
+
+### Figures
+
+Off by default. Only when the request has the argument `fig`:
+
+- **In the result.** Put this line in the prompt of the run's last document only (judge: the verdict; research: the report; task: the summary), and follow it yourself when you write that document: `FIGURES: at most 2 Mermaid figures, each in a code block marked mermaid with a one-line caption under it, only where a figure is clearer than the text. Put every label in double quotes. A figure shows only what the text states. A verdict mark in a figure keeps its color dot and its word.`
+- **Of the run.** After the last round, save the output of `aitf.sh fig <run-dir>` as `<run-dir>/process.md` and show it under the per-AI table. It calls no AI: it draws each recorded call (role, AI, `ok` in green or `FAILED` in red, bytes, seconds), a dashed arrow to the next call of the same role in a round, and in grey each answer you wrote in a round directory. Say in one line what is not in it: your work outside the round directories, such as a verdict you wrote yourself.
 
 ## 4. After the run
 

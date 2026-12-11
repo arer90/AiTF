@@ -81,6 +81,37 @@ rules.skeptic = research                # 该角色接收的规则主题
 | 不采用多数表决，而由组长核对原文 | 辩论中正确答案会被多数和从众压倒而变成错误答案（Weng 2025, arXiv:2501.13381; Wynn 2025, arXiv:2509.05396; Yao 2025, arXiv:2509.23055） |
 | 追加轮次最多 1 次 | 辩论并不稳定地优于其他方法，且成本高（Smit 2023, arXiv:2311.17371） |
 
+### 图
+
+图默认关闭。在请求中加上 `fig` 一词，只在该次运行中开启。例如：`/deep_judge fig <对象>`。
+
+- **结果中的图**：运行的最后一份文档（裁决模式的裁决书、调研模式的报告、任务模式的总结）中会有最多 2 张 Mermaid 图，每张图配一行说明。图只展示正文中写明的内容，图中的裁决标记保留色点和原词。这是给撰写文档的 AI 的指令，因此模型可能不画图，或写出无法绘制的图。
+- **运行过程图**：运行目录中的 `process.md`。由 `aitf.sh fig <运行目录>` 仅根据记录绘制，不调用 AI。每次调用是一个方框：角色、AI、`ok`（绿色）或 `FAILED`（红色）、发送和接收的字节数、秒数。虚线箭头连接同一轮中对同一角色的再次调用（例如失败的调用和接手该角色的调用）。灰色方框是宿主自己写在轮次目录中的答案。宿主在轮次目录之外做的事不会画出。
+
+无论是否指定 `fig`，每次调用都会在其轮次目录的 `calls.tsv` 中记录一行，因此已结束的运行也可以用 `aitf.sh fig <运行目录>` 绘制。用 0.2.3 及更早版本进行的运行没有这项记录，方框中会显示 `call not recorded`。下面是在第一轮中 Codex 失败、coder 角色由 Claude Sonnet 接手的一次运行中，该命令输出的内容（数字为示例）。
+
+```mermaid
+flowchart LR
+  subgraph g1["r1-opinion"]
+    c1_1["researcher<br/>agy gemini-4-neon-high<br/>ok<br/>sent 14801 B<br/>answer 14258 B<br/>211 s"]:::ok
+    c1_2["coder<br/>codex gpt-6.2-astra high<br/>FAILED, exit 1<br/>sent 20246 B<br/>answer 0 B<br/>12 s"]:::failed
+    c1_3["coder<br/>claude sonnet<br/>ok<br/>sent 20246 B<br/>answer 9456 B<br/>127 s"]:::ok
+    c1_4["leader<br/>this session<br/>answer 10793 B"]:::host
+  end
+  subgraph g2["r2-exchange"]
+    c2_1["coder<br/>claude sonnet<br/>ok<br/>sent 41020 B<br/>answer 10287 B<br/>240 s"]:::ok
+    c2_2["researcher<br/>agy gemini-4-neon-high<br/>ok<br/>sent 36218 B<br/>answer 11597 B<br/>201 s"]:::ok
+    c2_3["leader<br/>this session<br/>answer 11001 B"]:::host
+  end
+  g1 --> g2
+  c1_2 -. again .-> c1_3
+  classDef ok fill:#d4edda,stroke:#1e7e34,color:#000
+  classDef failed fill:#f8d7da,stroke:#b02a37,color:#000
+  classDef host fill:#e2e3e5,stroke:#6c757d,color:#000
+```
+
+GitHub 会把 Mermaid 代码块绘制成图（[GitHub 文档](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)）。在不支持 Mermaid 的查看器中，它显示为文本。
+
 ## 基本规则
 
 `aitf.sh` 会在每次调用前附加规则。`core` 始终附加，其余按角色附加。
@@ -118,7 +149,7 @@ AFFIRM 和 REJECT 要附上 `[MEASURED]` 或 `[INFERRED]`。裁决书中的主�
 ### 脚本强制执行的与仅为指令的
 
 - **由 `aitf.sh` 和各 CLI 的权限设置强制执行**：每次调用的时间限制（`AITF_TIMEOUT`）、关闭网页（`AITF_SEARCH=0`）、对等方不能写文件且只能读取项目文件夹（见“脚本”一节的表）、`claude` 和 `codex` 对等方没有 MCP 工具、含有密钥形式字符串的提示词不会发送、只有指定 `AITF_WRITE` 时才能修改文件。
-- **仅为指令，模型可能不遵守**：简短的回答（core A.0、A.2）、提示词 OUTPUT 行中写明的最大长度、轮数限制（裁决模式的 1 次追加轮、任务模式的 2 次修正轮）、`quick`、标记和色点、禁止称赞（A.10）。
+- **仅为指令，模型可能不遵守**：简短的回答（core A.0、A.2）、提示词 OUTPUT 行中写明的最大长度、轮数限制（裁决模式的 1 次追加轮、任务模式的 2 次修正轮）、`quick`、标记和色点、禁止称赞（A.10）、用 `fig` 要求的结果中的图。
 - **没有的功能**：自动缩短或摘要提示词和回答，字节数或 token 数上限。回答原样传递：技能要求宿主不得把回答重新抄写或摘要后放进提示词。 `aitf.sh run` 会按角色显示发送和接收的字节数，不统计 token 数。
 
 ### 补充的规则及来源
@@ -198,6 +229,7 @@ aitf.sh rules <角色> [目录]             该角色接收的规则
 aitf.sh ask <角色> <问题文件> <答案文件>  调用一次
 aitf.sh run <目录>                     同时调用目录中的 <角色>.prompt.md
 aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并打包
+aitf.sh fig <运行目录>                 根据记录把运行过程画成 Mermaid 图
 ```
 
 `run` 为每个角色输出一行：`ok` 或 `FAILED`、提供方、模型和 effort，以及发送和接收的字节数。失败时显示 CLI 日志中最后一条含有 error、limit、denied 或 timed out 的行（没有则显示最后一行）以及日志路径。
@@ -236,7 +268,7 @@ aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并�
 bash tests/test.sh
 ```
 
-用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（195 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
+用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（218 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
 
 用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28，从 0.2.2 那一行起为 1.5.29）：
 
@@ -257,10 +289,11 @@ bash tests/test.sh
 | 用默认角色完整运行 `/deep_judge`（0.2.3） | 对一个简短 Python 函数的论断进行裁决，Claude Opus 作为对等方担任组长：3 个 AI，7 次调用全部有回答，229 秒（意见 → 匿名评估 → 裁决）。裁决中的各项论断由宿主在 Python 3.9 和 3.14 中实际运行后全部成立，评分表与重新计算一致。在 0.2.3 的限制下，Codex 对等方读取了文件、运行了 Python 并进行了网页搜索 |
 | 标签、路径和 coder 的 effort（0.2.4） | 用 `aitf.sh pack` 重新打包上述运行的记录：之前两轮传递的文件中项目的绝对路径分别出现 18 次和 15 次，同一个 AI 在两轮中的标签不同；之后为 0 次，两轮标签相同。Codex `coder` 角色的 `ping`：Codex 的记录中 effort 为 `high`（上述运行的 2 次 Codex 调用没有 effort） |
 | 标记与语言（0.2.4） | 把同样的三条主张（一条正确、一条错误、一条无法核实）分别用英语、韩语、日语、中文写出，各发送给 Claude Sonnet、Codex（effort low）和 Antigravity。只带 core 规则，关闭网页搜索：12 次调用全部有回答，每种语言 20\~22 秒。12 个回答中，三种标记都是英文并带色点，顺序为 AFFIRM、REJECT、HOLD；AFFIRM 和 REJECT 带 `[INFERRED]`，HOLD 带理由，回答使用请求的语言。9 个非英文回答都有图例行，其用词因 AI 而异。发送 98,913 B，接收 5,343 B |
+| 图（0.2.4） | 把上面的三条主张写成一个韩语请求，加上 `fig` 所添加的 `FIGURES` 行，发送给 Claude Opus、Codex（effort low）和 Antigravity，关闭网页搜索：3 次调用全部有回答，用时 10 秒、12 秒、44 秒。每个回答都有 1 张 Mermaid 图，图下有一行说明，所有标签都在双引号内，图中的三种标记都带色点。这 3 张图，以及 `aitf.sh fig` 根据该次运行的记录生成的 `process.md`，都由 Mermaid 渲染器（mermaid.ink）成功绘制（HTTP 200；故意写坏的图返回 400）。发送 32,883 B，接收 3,547 B |
 
 表中前 7 行是在 0.2.0 早期构建上运行的，之后没有再次运行。此后的改动通过离线测试和表中其后的各行确认。在 0.2.1 中只重新运行了其中的 `install.sh`、`detect`、`ping`，在 0.2.2 中只重新运行了 `ping` 和 0.2.2 那一行，在 0.2.3 中只重新运行了 Codex `coder` 角色的 `ping`、0.2.3 那一行和完整运行 `/deep_judge` 的那一行，在 0.2.4 中只重新运行了 Codex `coder` 角色的 `ping` 和 0.2.4 的各行。
 
-未能确认的：`ollama` 和 `gdr` 的真实调用，未登录状态下 `detect` 的显示（两者都只用模拟的 CLI 检查过），ChatGPT 桌面应用，在 Linux 和 Windows 上的真实 AI 调用，用韩语以外的语言进行的完整运行（上面的语言检查是每个 AI、每种语言各调用一次），在 Antigravity 中设置了 MCP 服务器时 Antigravity 对等方能否使用它（测试用的电脑上没有设置服务器），在其他 CLI 版本上上述限制是否相同，Codex 对等方的读取限制在 Linux 和 Windows 上是否有效（只在 macOS 上确认过）。
+未能确认的：`ollama` 和 `gdr` 的真实调用，未登录状态下 `detect` 的显示（两者都只用模拟的 CLI 检查过），ChatGPT 桌面应用，在 Linux 和 Windows 上的真实 AI 调用，用韩语以外的语言进行的完整运行（上面的语言检查是每个 AI、每种语言各调用一次），在 Antigravity 中设置了 MCP 服务器时 Antigravity 对等方能否使用它（测试用的电脑上没有设置服务器），在其他 CLI 版本上上述限制是否相同，Codex 对等方的读取限制在 Linux 和 Windows 上是否有效（只在 macOS 上确认过）。带 `fig` 的各模式完整运行（上面的检查是每个 AI 调用一次），以及图在各宿主的聊天窗口中如何显示，也未能确认。
 
 ## 限制与注意事项
 
