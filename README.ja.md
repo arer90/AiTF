@@ -85,7 +85,9 @@ rules.skeptic = research                # そのロールが受け取るルー�
 
 図は既定でオフです。依頼に `fig` という語を入れると、その実行だけオンになります。例:`/deep_judge fig <対象>`。
 
-- **結果の中の図**:実行の最後の文書(判定モードの判定文、調査モードのレポート、作業モードの要約)に、Mermaid の図が 2 つまで、それぞれ 1 行の説明付きで入ります。図は本文に書かれていることだけを示し、図の中の判定マークは色の丸と語をそのまま保ちます。これは文書を書く AI への指示なので、モデルが図を省いたり、描画できない図を書いたりすることがあります。
+- **結果の中の図**:実行の最後の文書(判定モードの判定文、調査モードのレポート、作業モードの要約)に、図が 2 つまで、それぞれ 1 行の説明付きで入ります。図は本文に書かれていることだけを示します。これは文書を書く AI への指示なので、モデルが図を省いたり、描画できない図を書いたりすることがあります。このコンピューターで 2 種類のどちらの図になるかは、`aitf.sh detect` の最後の行に表示されます:
+  - **ジャーナル図**:Python 3 に matplotlib があるとき(`python3 -m pip install matplotlib`。別の Python は `AITF_PYTHON` で指定)。AI は座標、サイズ、スタイルなしの短い `aitf-fig` ブロック(下の例)を書き、`aitf.sh render <文書>` がこのコンピューター上で、文書の隣の `figures/` に PDF と SVG(ベクター、文字は文字のまま)、PNG(300 dpi)として描きます。サイズは Nature の図の指針([Nature](https://www.nature.com/nature/for-authors/final-submission))に従います:1 段 89 mm またはページ幅 183 mm、Arial または Helvetica、文字は 5 pt 以上 7 pt 以下(数式の下付き・上付き文字はより小さい)、パネル文字 8 pt 太字。文字は縮小しないので、幅に収まらない図は失敗し、必要な幅を示します。`render` は本文にない数値、部品を横切る矢印、どのフォントにもない文字も報告し、作成者がブロックを 1 回直します。絵文字は描けないので、判定マークは緑、赤、橙の部品の上に語で書きます。
+  - **Mermaid の図**:それ以外のとき。図の中の判定マークは色の丸と語をそのまま保ちます。
 - **実行過程の図**:実行フォルダーの `process.md` です。`aitf.sh fig <実行フォルダー>` が記録だけから描き、AI は呼び出しません。呼び出し 1 回が箱 1 つです:ロール、AI、`ok`(緑)または `FAILED`(赤)、送信バイト数と受信バイト数、秒数。点線の矢印は、同じラウンドで同じロールをもう一度呼び出したものをつなぎます(例:失敗した呼び出しと、そのロールを引き継いだ呼び出し)。灰色の箱は、ホストがラウンドのフォルダーに自分で書いた回答です。ホストがラウンドのフォルダーの外で行ったことは描きません。
 
 呼び出しは `fig` の有無にかかわらず、ラウンドのフォルダーの `calls.tsv` に 1 行ずつ記録されるので、終わった実行も `aitf.sh fig <実行フォルダー>` で描けます。0.2.3 以前で行った実行にはこの記録がないため、箱には `call not recorded` と表示されます。以下は、最初のラウンドで Codex が失敗し、coder ロールを Claude Sonnet が引き継いだ実行で、このコマンドが出力するものです(数値は例)。
@@ -111,6 +113,24 @@ flowchart LR
 ```
 
 GitHub は Mermaid のブロックを図として描画します([GitHub ドキュメント](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams))。Mermaid に対応していないビューアーでは、テキストとして表示されます。
+
+AI が書く `aitf-fig` ブロックの例です(架空の例):凡例付きのパネル 1 つ、グリッドに置いた部品 3 つ、矢印 2 本。形式の全体(横に並ぶパネル、小さなチャート入りのカード、数式)は、`aitf.sh figbrief` が出力する指示 [fig/brief.md](skills/aitf/fig/brief.md) にあります。
+
+```aitf-fig
+width 120
+panel A "Pipeline"
+legend blue "learned" | grey "fixed"
+grid
+  src  enc  out
+end
+src: box grey "raw input"
+enc: card blue "Encoder" "2 layers; 64 units" badge=E1
+out: circle navy "$\Sigma$"
+src -> enc : grey
+enc -> out : blue "z"
+```
+
+ジャーナルは、図の作成を助けたツールを明記するよう求めることがあります。例えば Elsevier は、フローチャートや模式図などの説明用の図に AI の助けを使うことを、図の説明と AI 使用の宣言でツールを明記すれば認め、研究結果の画像を AI で作成・改変することは認めていません([Elsevier](https://www.elsevier.com/about/policies-and-standards/generative-ai-policies-for-journals))。
 
 ## 基本ルール
 
@@ -230,6 +250,8 @@ aitf.sh ask <ロール> <質問ファイル> <回答ファイル>  1 回呼び�
 aitf.sh run <フォルダー>              フォルダーの <ロール>.prompt.md を同時に呼び出す
 aitf.sh pack <フォルダー> [タイトル]  回答を A、B、C に匿名化してまとめる
 aitf.sh fig <実行フォルダー>          実行の過程を記録から Mermaid の図にする
+aitf.sh figbrief                      実行の最後の文書に入れる図の指示:ジャーナル図または Mermaid
+aitf.sh render <文書>                 文書の aitf-fig ブロックを PDF、SVG、PNG の図にする
 ```
 
 `run` はロールごとに 1 行を出力します:`ok` または `FAILED`、プロバイダー・モデル・effort、送信バイト数と受信バイト数。失敗した場合は、CLI のログのうち error、limit、denied、timed out を含む最後の行(なければ最後の行)と、ログのパスを表示します。
@@ -268,7 +290,7 @@ aitf.sh fig <実行フォルダー>          実行の過程を記録から Merm
 bash tests/test.sh
 ```
 
-スタブ CLI で `aitf.sh` と `install.sh` を検査します(218 項目、AI は呼び出しません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
+スタブ CLI で `aitf.sh` と `install.sh` を検査します(254 項目、AI は呼び出しません。図を描く 23 項目は Python 3 に matplotlib があるときだけ実行され、GitHub Actions のワークフローは matplotlib をインストールしません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
 
 実際の CLI で確認したこと (2026-12-11、macOS 27.2.1、bash 3.2.57、Claude Code 2.1.341、Codex CLI 0.175.0、Antigravity CLI 1.5.28、0.2.2 の行以降は 1.5.29):
 
@@ -290,10 +312,11 @@ bash tests/test.sh
 | ラベル、パス、coder の effort (0.2.4) | 上の実行の記録を `aitf.sh pack` でまとめ直した:以前は 2 つのラウンドで渡したファイルにプロジェクトの絶対パスが 18 回と 15 回あり、同じ AI のラベルがラウンドごとに異なっていたが、以後は 0 回で、両ラウンドのラベルが同じ。Codex の `coder` ロールの `ping`:Codex の記録に effort `high` が残った(上の実行の Codex 呼び出し 2 回には effort がなかった) |
 | マークと言語 (0.2.4) | 同じ 3 つの主張(正しいもの 1 つ、誤ったもの 1 つ、確認できないもの 1 つ)を英語、韓国語、日本語、中国語で書き、Claude Sonnet、Codex(effort low)、Antigravity にそれぞれ送信。core ルールのみ、Web 検索オフ:12 回の呼び出しすべてが応答、1 言語あたり 20〜22 秒。12 件の回答すべてで、3 つのマークは英語で色の丸が付き、順序は AFFIRM、REJECT、HOLD。AFFIRM と REJECT には `[INFERRED]`、HOLD には理由が付き、回答は依頼の言語でした。英語以外の 9 件の回答にはすべて凡例の行があり、その語は AI ごとに異なりました。送信 98,913 B、受信 5,343 B |
 | 図 (0.2.4) | 上記の 3 つの主張を韓国語の依頼 1 件にまとめ、`fig` が加える `FIGURES` の行を入れて、Claude Opus、Codex(effort low)、Antigravity に送信。Web 検索オフ:3 回の呼び出しすべてが応答、10 秒・12 秒・44 秒。どの回答にも Mermaid の図が 1 つとその下に説明の行があり、ラベルはすべて二重引用符の中にあり、図の中の 3 つのマークには色の丸が付いていました。3 つの図と、その実行の記録から `aitf.sh fig` が作った `process.md` を、Mermaid のレンダラー(mermaid.ink)がすべて描画しました(HTTP 200。わざと壊した図は 400)。送信 32,883 B、受信 3,547 B |
+| ジャーナル図 (0.2.4) | macOS、Python 3.14.4、matplotlib 3.10.8 で、`render` がテスト用の図(幅 120 mm のパネル 1 つ、9 種類のグリフをすべて含む幅 183 mm のパネル 3 つ)を、フォントを埋め込みラスター画像のない PDF、文字 5 pt 以上 8 pt 以下の SVG、PNG として描き、`width` を超える図は必要な幅を示して拒否しました。matplotlib を隠すと、`detect` と `figbrief` は Mermaid の形になり、`render` はインストールするものを示し、図を描く 23 項目を飛ばしてテストは通りました。2026-12-12 に、架空の韓国語の依頼 1 件を `figbrief` の出力と一緒に Codex(effort low)に送信。Web 検索オフ:1 回の呼び出しで応答、14 秒、送信 11,688 B、受信 1,423 B。その `aitf-fig` ブロックは最初の試みで描画され(89 x 65 mm、`check` の行なし)、5 つの段階ごとにカードが 1 枚ずつ、数値と単位付きでありました。太字のカードタイトルの中のハングルは標準の太さで描かれました:matplotlib は Apple SD Gothic Neo の標準の太さしか見つけませんでした |
 
 表の最初の 7 行は 0.2.0 の初期ビルドで実行し、その後は再実行していません。以降の変更はオフラインテストと表のそれ以降の行で確認しています。0.2.1 ではそのうち `install.sh`、`detect`、`ping` だけを、0.2.2 では `ping` と 0.2.2 の行だけを、0.2.3 では Codex の `coder` ロールの `ping`、0.2.3 の行、`/deep_judge` の全体実行の行だけを、0.2.4 では Codex の `coder` ロールの `ping` と 0.2.4 の各行だけを再実行しました。
 
-確認できていないこと:`ollama` と `gdr` の実際の呼び出し、ログアウト状態で `detect` が出す表示(どちらもスタブ CLI でのみ検査)、ChatGPT デスクトップアプリ、Linux と Windows での実際の AI 呼び出し、韓国語以外の言語での全体実行(上記の言語確認は AI・言語ごとに 1 回の呼び出し)、Antigravity に MCP サーバーを設定した場合に Antigravity ピアがそれを使えるかどうか(テストしたコンピューターには設定されたサーバーがなかった)、他の CLI バージョンでも上記の制限が同じかどうか、Linux と Windows で Codex ピアの読み取り制限が働くかどうか(macOS でのみ確認)。`fig` を付けたモードごとの全体実行(上記の確認は AI ごとに 1 回の呼び出し)と、各ホストのチャット画面で図がどう表示されるかも確認できていません。
+確認できていないこと:`ollama` と `gdr` の実際の呼び出し、ログアウト状態で `detect` が出す表示(どちらもスタブ CLI でのみ検査)、ChatGPT デスクトップアプリ、Linux と Windows での実際の AI 呼び出し、韓国語以外の言語での全体実行(上記の言語確認は AI・言語ごとに 1 回の呼び出し)、Antigravity に MCP サーバーを設定した場合に Antigravity ピアがそれを使えるかどうか(テストしたコンピューターには設定されたサーバーがなかった)、他の CLI バージョンでも上記の制限が同じかどうか、Linux と Windows で Codex ピアの読み取り制限が働くかどうか(macOS でのみ確認)。`fig` を付けたモードごとの全体実行(上記の確認は AI ごとに 1 回の呼び出し)と、各ホストのチャット画面で図がどう表示されるかも確認できていません。ジャーナル図については、Linux と Windows のフォント(Arial、Helvetica、Liberation Sans、Arimo がなければ DejaVu Sans で描く)、Claude と Gemini のピアが `aitf-fig` 形式に従うかどうか、`FAILED` の行の後の修正呼び出しも確認できていません。
 
 ## 制限と注意
 

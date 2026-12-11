@@ -85,7 +85,9 @@ rules.skeptic = research                # 그 역할이 받을 규칙 주제
 
 그림은 기본으로 꺼져 있습니다. 요청에 `fig`라는 낱말을 넣으면 그 실행에서만 켜집니다. 예: `/deep_judge fig <대상>`.
 
-- **결과물 안의 그림**: 실행의 마지막 문서(판정 모드의 판정문, 조사 모드의 보고서, 작업 모드의 요약)에 Mermaid 그림이 2개까지, 그림마다 한 줄 설명과 함께 들어갑니다. 그림은 본문에 적힌 것만 보여 주고, 그림 안의 판정 표시는 색 점과 낱말을 그대로 둡니다. 이것은 문서를 쓰는 AI에게 주는 지시이므로, 모델이 그림을 빼거나 그려지지 않는 그림을 쓸 수 있습니다.
+- **결과물 안의 그림**: 실행의 마지막 문서(판정 모드의 판정문, 조사 모드의 보고서, 작업 모드의 요약)에 그림이 2개까지, 그림마다 한 줄 설명과 함께 들어갑니다. 그림은 본문에 적힌 것만 보여 줍니다. 이것은 문서를 쓰는 AI에게 주는 지시이므로, 모델이 그림을 빼거나 그려지지 않는 그림을 쓸 수 있습니다. 이 컴퓨터에서 두 가지 중 어느 그림이 되는지는 `aitf.sh detect`의 마지막 줄에 나옵니다:
+  - **저널 그림**: Python 3에 matplotlib이 있을 때입니다(`python3 -m pip install matplotlib`, 다른 Python은 `AITF_PYTHON`으로 지정). AI는 좌표, 크기, 스타일 없이 짧은 `aitf-fig` 블록(아래 예)을 쓰고, `aitf.sh render <문서>`가 이 컴퓨터에서 문서 옆 `figures/`에 PDF와 SVG(벡터, 글자는 글자로 남음), PNG(300 dpi)로 그립니다. 크기는 Nature의 그림 지침([Nature](https://www.nature.com/nature/for-authors/final-submission))을 따릅니다: 한 단 89 mm 또는 페이지 너비 183 mm, Arial 또는 Helvetica, 글자 5\~7 pt(수식의 아래첨자와 위첨자는 더 작음), 패널 문자 8 pt 굵게. 글자는 줄어들지 않으므로, 너비에 들어가지 않는 그림은 실패하고 필요한 너비를 알려 줍니다. `render`는 본문에 없는 숫자, 부품을 가로지르는 화살표, 어느 글꼴에도 없는 글자도 알려 주고, 작성자가 블록을 한 번 고칩니다. 이모지는 그릴 수 없으므로, 판정 표시는 초록, 빨강, 주황 부품 위에 낱말로 씁니다.
+  - **Mermaid 그림**: 그 밖의 경우입니다. 그림 안의 판정 표시는 색 점과 낱말을 그대로 둡니다.
 - **실행 과정 그림**: 실행 폴더의 `process.md`입니다. `aitf.sh fig <실행 폴더>`가 기록만으로 그리며 AI를 호출하지 않습니다. 호출 하나가 상자 하나입니다: 역할, AI, `ok`(초록) 또는 `FAILED`(빨강), 보낸 바이트와 받은 바이트, 걸린 초. 점선 화살표는 같은 라운드에서 같은 역할을 다시 부른 호출을 잇습니다(예: 실패한 호출과 그 역할을 넘겨받은 호출). 회색 상자는 호스트가 라운드 폴더에 직접 쓴 답입니다. 호스트가 라운드 폴더 밖에서 한 일은 그리지 않습니다.
 
 호출은 `fig`를 주든 안 주든 라운드 폴더의 `calls.tsv`에 한 줄씩 기록되므로, 끝난 실행도 `aitf.sh fig <실행 폴더>`로 그릴 수 있습니다. 0.2.3 이하로 한 실행에는 이 기록이 없어서 상자에 `call not recorded`라고 나옵니다. 아래는 첫 라운드에서 Codex가 실패해 coder 역할을 Claude Sonnet이 넘겨받은 실행에서 이 명령이 내는 출력입니다(숫자는 예시).
@@ -111,6 +113,24 @@ flowchart LR
 ```
 
 GitHub는 Mermaid 블록을 그림으로 그립니다([GitHub 문서](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)). Mermaid를 지원하지 않는 뷰어에서는 글자로 보입니다.
+
+AI가 쓰는 `aitf-fig` 블록의 예입니다(지어낸 예): 범례가 있는 패널 하나, 격자에 놓인 부품 셋, 화살표 둘. 전체 형식(나란한 패널, 작은 차트가 든 카드, 수식)은 `aitf.sh figbrief`가 출력하는 지시인 [fig/brief.md](skills/aitf/fig/brief.md)에 있습니다.
+
+```aitf-fig
+width 120
+panel A "Pipeline"
+legend blue "learned" | grey "fixed"
+grid
+  src  enc  out
+end
+src: box grey "raw input"
+enc: card blue "Encoder" "2 layers; 64 units" badge=E1
+out: circle navy "$\Sigma$"
+src -> enc : grey
+enc -> out : blue "z"
+```
+
+학술지는 그림 제작을 도운 도구를 밝히라고 할 수 있습니다. 예를 들어 Elsevier는 흐름도나 모식도 같은 설명용 그림에 AI의 도움을 받는 것을, 그림 설명과 AI 사용 선언에 도구를 밝히면 허용하고, 연구 결과 이미지를 AI로 만들거나 고치는 것은 허용하지 않습니다([Elsevier](https://www.elsevier.com/about/policies-and-standards/generative-ai-policies-for-journals)).
 
 ## 기본 규칙
 
@@ -230,6 +250,8 @@ aitf.sh ask <역할> <질문 파일> <답 파일>  한 번 호출
 aitf.sh run <폴더>                     폴더의 <역할>.prompt.md를 동시에 호출
 aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶음
 aitf.sh fig <실행 폴더>                 실행 과정을 기록에서 Mermaid 그림으로 그림
+aitf.sh figbrief                      실행의 마지막 문서에 넣을 그림 지시: 저널 그림 또는 Mermaid
+aitf.sh render <문서>             문서의 aitf-fig 블록을 PDF, SVG, PNG로 그림
 ```
 
 `run`은 역할마다 한 줄을 냅니다: `ok` 또는 `FAILED`, 제공자·모델·effort, 보낸 바이트와 받은 바이트. 실패하면 CLI 로그에서 error, limit, denied, timed out이 들어 있는 마지막 줄(없으면 마지막 줄)과 로그 경로를 보여 줍니다.
@@ -268,7 +290,7 @@ aitf.sh fig <실행 폴더>                 실행 과정을 기록에서 Mermai
 bash tests/test.sh
 ```
 
-가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(218개 항목, AI를 호출하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
+가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(254개 항목, AI를 호출하지 않음. 그림을 그리는 23개 항목은 Python 3에 matplotlib이 있을 때만 실행되며, GitHub Actions 워크플로는 matplotlib을 설치하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
 
 실제 CLI로 확인한 것 (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, 0.2.2 줄부터는 1.5.29):
 
@@ -290,10 +312,11 @@ bash tests/test.sh
 | 라벨, 경로, coder의 effort (0.2.4) | 위 실행의 기록을 `aitf.sh pack`으로 다시 묶음: 이전에는 두 라운드에서 넘긴 파일에 프로젝트 절대 경로가 18번, 15번 있었고 같은 AI의 라벨이 라운드마다 달랐으나, 이후에는 0번이고 두 라운드의 라벨이 같음. Codex `coder` 역할의 `ping`: Codex 기록에 effort `high`가 남음 (위 실행의 Codex 호출 2회에는 effort가 없었음) |
 | 표시와 언어 (0.2.4) | 같은 주장 세 개(참 하나, 거짓 하나, 확인할 수 없는 것 하나)를 영어, 한국어, 일본어, 중국어로 써서 Claude Sonnet, Codex(effort low), Antigravity에 각각 보냄. core 규칙만, 웹 검색 끔: 12회 호출 모두 응답, 언어당 20\~22초. 12개 답 모두 표시 세 가지가 영어였고 색 점이 붙었으며 순서는 AFFIRM, REJECT, HOLD였음. AFFIRM과 REJECT에는 `[INFERRED]`가, HOLD에는 이유가 붙었고, 답은 요청한 언어였음. 영어가 아닌 답 9개에는 모두 범례 줄이 있었고, 그 낱말은 AI마다 달랐음. 보낸 양 98,913 B, 받은 양 5,343 B |
 | 그림 (0.2.4) | 위의 주장 세 개를 한국어 요청 하나로 쓰고 `fig`가 더하는 `FIGURES` 줄을 넣어 Claude Opus, Codex(effort low), Antigravity에 보냄. 웹 검색 끔: 3회 호출 모두 응답, 10초·12초·44초. 답마다 Mermaid 그림 1개와 그 아래 설명 한 줄이 있었고, 라벨은 모두 큰따옴표 안에 있었으며, 그림 안의 표시 세 가지에 색 점이 붙어 있었음. 그림 3개와, 그 실행의 기록으로 `aitf.sh fig`가 만든 `process.md`를 Mermaid 렌더러(mermaid.ink)가 모두 그렸음(HTTP 200. 일부러 깨뜨린 그림은 400). 보낸 양 32,883 B, 받은 양 3,547 B |
+| 저널 그림 (0.2.4) | macOS, Python 3.14.4, matplotlib 3.10.8에서 `render`가 테스트 그림(너비 120 mm의 패널 하나, 글리프 9종이 모두 든 너비 183 mm의 패널 셋)을 글꼴이 들어 있고 래스터 이미지가 없는 PDF, 글자 5\~8 pt의 SVG, PNG로 그렸고, `width`를 넘는 그림은 필요한 너비를 알리며 거부했음. matplotlib을 숨기면 `detect`와 `figbrief`는 Mermaid 쪽이 되었고, `render`는 설치할 것을 알렸으며, 그림을 그리는 23개 항목을 건너뛰고 테스트가 통과했음. 2026-12-12에 지어낸 한국어 요청 하나를 `figbrief` 출력과 함께 Codex(effort low)에 보냄. 웹 검색 끔: 1회 호출로 응답, 14초, 보낸 양 11,688 B, 받은 양 1,423 B. 그 `aitf-fig` 블록은 처음에 바로 그려졌고(89 x 65 mm, `check` 줄 없음), 다섯 단계마다 카드가 하나씩 숫자, 단위와 함께 있었음. 굵은 카드 제목 안의 한글은 보통 굵기로 그려졌음: matplotlib이 Apple SD Gothic Neo의 보통 굵기만 찾음 |
 
 표의 처음 7줄은 0.2.0 초기 빌드에서 실행했고 그 뒤로 다시 실행하지 않았습니다. 이후 변경은 오프라인 테스트와 표의 그다음 줄들로 확인했습니다. 0.2.1에서는 그중 `install.sh`, `detect`, `ping`만, 0.2.2에서는 `ping`과 0.2.2 줄만, 0.2.3에서는 Codex `coder` 역할의 `ping`, 0.2.3 줄, `/deep_judge` 전체 실행 줄만, 0.2.4에서는 Codex `coder` 역할의 `ping`과 0.2.4 줄들만 다시 실행했습니다.
 
-확인하지 못한 것: `ollama`와 `gdr`의 실제 호출, 로그아웃 상태에서 `detect`가 내는 표시(둘 다 가짜 CLI로만 검사), ChatGPT 데스크톱 앱, Linux와 Windows에서의 실제 AI 호출, 한국어가 아닌 언어로 한 전체 실행(위의 언어 확인은 AI·언어마다 호출 1회), Antigravity에 MCP 서버를 설정했을 때 Antigravity 피어가 그것을 쓸 수 있는지(시험한 컴퓨터에는 설정된 서버가 없었음), 다른 CLI 버전에서도 위 제한이 같은지, Linux와 Windows에서 Codex 피어의 읽기 제한이 동작하는지(macOS에서만 확인). `fig`를 준 모드별 전체 실행(위의 확인은 AI마다 호출 1회)과, 각 호스트의 대화 창에서 그림이 어떻게 보이는지도 확인하지 못했습니다.
+확인하지 못한 것: `ollama`와 `gdr`의 실제 호출, 로그아웃 상태에서 `detect`가 내는 표시(둘 다 가짜 CLI로만 검사), ChatGPT 데스크톱 앱, Linux와 Windows에서의 실제 AI 호출, 한국어가 아닌 언어로 한 전체 실행(위의 언어 확인은 AI·언어마다 호출 1회), Antigravity에 MCP 서버를 설정했을 때 Antigravity 피어가 그것을 쓸 수 있는지(시험한 컴퓨터에는 설정된 서버가 없었음), 다른 CLI 버전에서도 위 제한이 같은지, Linux와 Windows에서 Codex 피어의 읽기 제한이 동작하는지(macOS에서만 확인). `fig`를 준 모드별 전체 실행(위의 확인은 AI마다 호출 1회)과, 각 호스트의 대화 창에서 그림이 어떻게 보이는지도 확인하지 못했습니다. 저널 그림에서는 Linux와 Windows의 글꼴(Arial, Helvetica, Liberation Sans, Arimo가 없으면 DejaVu Sans로 그림), Claude와 Gemini 피어가 `aitf-fig` 형식을 따르는지, `FAILED` 줄 뒤의 수정 호출도 확인하지 못했습니다.
 
 ## 한계와 주의
 

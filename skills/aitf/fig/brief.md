@@ -1,0 +1,18 @@
+FIGURES: at most 2, only where a figure explains a structure or a process better than the text. Write each as a code block marked aitf-fig, with a one-line caption under the block. A figure shows only what the text states, and a glyph (a small chart) shows no values unless the text has them. Write a verdict mark as its word, [+ AFFIRM], [- REJECT] or [? HOLD], on a green, red or orange part: emoji cannot be drawn.
+- First line: `width 89` for one column or `width 183` for the page width (mm).
+- One panel or more: `panel A "Title"`, then its legend line (optional) and its grid. Place two or more panels first:
+  panels
+    A B
+    C C
+  end
+- A grid places the parts of a panel: one row per line, `.` for an empty cell; an id repeated in a row or a column spans those cells.
+  grid
+    in  enc  .
+    .   enc  out
+  end
+- One card per part, with its facts: `id: card blue "Name" "what it does; size or count with its unit"`. Options: `w="$a$"` (a weight or value at the right), `badge=A1`, `glyph=tree`.
+- Other parts: `id: box grey "label"`, `id: circle navy "$\Sigma$"`, `id: text "$y = f(x)$"`, `id: glyph fan "caption"`.
+- Glyphs: tree, cube, fan, interval, timeline, bars, line, noise, trapezoid.
+- Colors: orange, blue, grey, green, navy, red, purple. One color per kind of part, named in the panel's legend: `legend blue "learned" | orange "fixed"`.
+- Arrows: `a b -> c : blue "label"`; add `dashed` for an optional or indirect path. Ids are unique in the figure, so an arrow can join two panels.
+- Math goes between $ signs. No coordinates, sizes, fonts or styles: the renderer sets them.

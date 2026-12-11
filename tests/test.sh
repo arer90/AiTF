@@ -41,8 +41,10 @@ EOF
 chmod +x "$T/bin/claude"
 for n in codex agy ollama gemini-api; do cp "$T/bin/claude" "$T/bin/$n"; done
 
+# matplotlib keeps its font cache in the user's config folder: keep the real one, or the fake HOME rebuilds it every run
+MPLCONFIGDIR=$(python3 -c 'import matplotlib; print(matplotlib.get_configdir())' 2>/dev/null) && export MPLCONFIGDIR
 export PATH="$T/bin:$PATH" HOME="$T/home" CALLS="$T/calls"
-unset XDG_CONFIG_HOME AITF_WRITE AITF_READ AITF_SEARCH AITF_TIMEOUT AITF_SECRETS CLAUDE_CONFIG_DIR CODEX_HOME GIT_CONFIG_GLOBAL
+unset XDG_CONFIG_HOME AITF_WRITE AITF_READ AITF_SEARCH AITF_TIMEOUT AITF_SECRETS CLAUDE_CONFIG_DIR CODEX_HOME GIT_CONFIG_GLOBAL AITF_PYTHON
 cd "$T/proj" || exit 1
 
 pass=0
@@ -505,10 +507,171 @@ ok "fig: a run with no call and no answer is an error" no "$SH" fig runs/nofig
 SK="$REPO/skills/aitf/SKILL.md"
 ok "fig: figures are off unless the request has the argument" has "$SK" "Off by default. Only when the request has the argument \`fig\`"
 ok "fig: the line that asks for figures goes to the last document only" has "$SK" "in the prompt of the run's last document only"
-ok "fig: the line itself" has "$SK" "FIGURES: at most 2 Mermaid figures, each in a code block marked mermaid with a one-line caption under it"
+ok "fig: without matplotlib the figures are the Mermaid line" has "$REPO/skills/aitf/fig/brief-mermaid.md" "FIGURES: at most 2 Mermaid figures, each in a code block marked mermaid with a one-line caption under it"
+ok "fig: the skill gets the instructions from figbrief" has "$SK" "aitf.sh figbrief"
+ok "fig: the skill draws the figures with render" has "$SK" "aitf.sh render <document>"
 ok "fig: the figure of the run is saved in the run directory" has "$SK" "save the output of \`aitf.sh fig <run-dir>\` as \`<run-dir>/process.md\`"
 ok "fig: the skill and the four commands that start a run name it in their hints" [ "$(grep -l -- 'argument-hint: .*\[fig\]' "$SK" "$REPO"/commands/*.md | wc -l | tr -d ' ')" -eq 5 ]
 ok "fig: the setup commands do not" no grep -q -- '\[fig\]' "$REPO/commands/deep_setup.md" "$REPO/commands/model_change.md"
+
+# 22. journal figures: figbrief gives the instructions this machine can draw; render draws aitf-fig blocks on this computer
+FB="$REPO/skills/aitf/fig"
+ok "figbrief: without Python and matplotlib, the Mermaid line" [ "$(AITF_PYTHON=/nonexistent "$SH" figbrief 2>/dev/null)" = "$(cat "$FB/brief-mermaid.md")" ]
+ok "figbrief: one card per part, with its facts" has "$FB/brief.md" "One card per part"
+ok "figbrief: a figure shows only what the text states" has "$FB/brief.md" "A figure shows only what the text states"
+ok "figbrief: a verdict mark keeps its word" has "$FB/brief.md" "verdict mark"
+ok "detect: says when journal figures cannot be drawn, and how to get them" row "$(AITF_PYTHON=/nonexistent "$SH" detect)" '^figures +Mermaid only.*pip install matplotlib'
+mkdir -p docs
+cat >docs/a.md <<'EOF'
+The encoder has 2 layers.
+
+```aitf-fig
+width 120
+panel A "Pipeline"
+legend blue "learned" | grey "fixed"
+grid
+  src  enc  out
+end
+src: box grey "raw input"
+enc: card blue "Encoder" "2 layers; 64 units" badge=E1
+out: circle navy "$\Sigma$"
+src -> enc : grey
+enc -> out : blue "z"
+```
+Figure 1. A made-up pipeline.
+EOF
+out=$(AITF_PYTHON=/nonexistent "$SH" render docs/a.md)
+rc=$?
+ok "render: without Python and matplotlib, skipped with exit 2" [ $rc -eq 2 ]
+ok "render: and it says what to install" row "$out" '^skipped: .*pip install matplotlib'
+printf 'Just text.\n' >docs/e.md
+out=$("$SH" render docs/e.md)
+rc=$?
+ok "render: a document with no aitf-fig block is no error" [ $rc -eq 0 ]
+ok "render: and it says so" row "$out" '^no aitf-fig block in docs/e\.md$'
+ok "render: a missing document is an error" no "$SH" render docs/none.md
+ok "render: needs a document" no "$SH" render
+FIGPY=
+for p in python3 python; do "$p" -c 'import matplotlib' >/dev/null 2>&1 && { FIGPY=$p; break; }; done
+if [ -z "$FIGPY" ]; then
+  echo "skipped 23 tests of render: no Python 3 with matplotlib on this machine"
+else
+  ok "figbrief: with matplotlib, the aitf-fig instructions" [ "$("$SH" figbrief 2>/dev/null)" = "$(cat "$FB/brief.md")" ]
+  out=$("$SH" render docs/a.md)
+  rc=$?
+  ok "render: exit 0" [ $rc -eq 0 ]
+  ok "render: ok, the size in mm and where the files are" row "$out" '^ok +figure 1 +120 x [0-9]+ mm +docs/figures/a-1\.pdf \(also \.svg and \.png\)$'
+  ok "render: PDF, SVG and PNG" sh -c '[ -s "$1.pdf" ] && [ -s "$1.svg" ] && [ -s "$1.png" ]' _ docs/figures/a-1
+  ok "render: the PDF embeds its fonts, so its text stays text" has docs/figures/a-1.pdf /FontFile2
+  ok "render: the PDF holds no raster image" no has docs/figures/a-1.pdf '/Subtype /Image'
+  sizes=$(grep -oE 'font(-size)?: [^;"]*px' docs/figures/a-1.svg | grep -oE '[0-9.]+px' | tr -d px | sort -n | uniq)
+  ok "render: no text under 5 pt" awk -v v="$(printf '%s\n' "$sizes" | head -n 1)" 'BEGIN { exit !(v != "" && v >= 5) }'
+  ok "render: no text over 8 pt" awk -v v="$(printf '%s\n' "$sizes" | tail -n 1)" 'BEGIN { exit !(v != "" && v <= 8) }'
+  ok "render: a number in the figure that is not in the text is named" row "$out" '^check +figure 1 +numbers not in the text: 64$'
+  cat >docs/b.md <<'EOF'
+```aitf-fig
+grid
+  a  b  ghost
+end
+a: box pink "x"
+b: blob grey "y"
+c: text "$x"
+a -> nobody : grey
+```
+EOF
+  out=$("$SH" render docs/b.md)
+  rc=$?
+  ok "render: a block with errors: exit 1" [ $rc -eq 1 ]
+  ok "render: an unknown color, with its line" row "$out" '^FAILED +figure 1 +line 4: unknown color "pink"'
+  ok "render: an unknown kind of part" row "$out" '^FAILED +figure 1 +line 5: unknown part kind "blob"'
+  ok "render: math with one \$" row "$out" '^FAILED +figure 1 +line 6: odd number of \$'
+  ok "render: a grid id that is no part" row "$out" '^FAILED +figure 1 +line 2: the grid names "ghost", which is no part'
+  ok "render: a part that is in no grid" row "$out" '^FAILED +figure 1 +line 6: part "c" is not in a grid'
+  ok "render: an arrow to a part that does not exist" row "$out" '^FAILED +figure 1 +line 7: the arrow names "nobody", which is no part'
+  ok "render: nothing is drawn for a block with errors" [ ! -e docs/figures/b-1.pdf ]
+  cat >docs/c.md <<'EOF'
+```aitf-fig
+width 40
+grid
+  a  b  c
+end
+a: card blue "A long title for a card" "and a long line of facts"
+b: card blue "Another long title" "more facts"
+c: card blue "Third card" "facts"
+a -> b
+b -> c
+```
+
+```aitf-fig
+width 300
+grid
+  a
+end
+a: box grey "x"
+```
+EOF
+  out=$("$SH" render docs/c.md)
+  ok "render: a figure wider than its width fails, with both widths" row "$out" '^FAILED +figure 1 +line 1: the figure needs [0-9]+ mm but is 40 mm wide'
+  ok "render: a width that no journal page has" row "$out" '^FAILED +figure 2 +line 1: width must be between 40 and 183 mm'
+  cat >docs/d.md <<'EOF'
+```aitf-fig
+width 120
+grid
+  a  b  c
+end
+a: box grey "start"
+b: box grey "middle"
+c: box grey "end"
+a -> b
+b -> c
+a -> c
+```
+EOF
+  ok "render: an arrow that crosses a part is named" row "$("$SH" render docs/d.md)" '^check +figure 1 +the arrow a -> c crosses b$'
+  cat >docs/f.md <<'EOF'
+```aitf-fig
+width 183
+panels
+  A  B
+  C  C
+end
+panel A "Inputs"
+grid
+  cube  noise
+end
+cube: glyph cube "tensor"
+noise: glyph noise "noise"
+panel B "Models"
+legend blue "learned" | orange "fixed"
+grid
+  t1  t2
+  f   f
+end
+t1: card blue "Trees" "boosted" glyph=tree
+t2: card orange "Shape" "encoder" glyph=trapezoid
+f: text "$y = f(x)$"
+panel C "Outputs"
+grid
+  bars  line  fan
+  iv    tl    tl
+end
+bars: glyph bars "bars"
+line: glyph line "line"
+fan: glyph fan "fan"
+iv: glyph interval "interval"
+tl: glyph timeline "timeline"
+noise -> t1 : blue
+cube -> t2 : orange dashed
+t1 -> fan : green "forecast"
+```
+EOF
+  out=$("$SH" render docs/f.md)
+  rc=$?
+  ok "render: panels, every glyph and an arrow between panels" [ $rc -eq 0 ]
+  ok "render: the figure is as wide as asked" row "$out" '^ok +figure 1 +183 x [0-9]+ mm '
+  printf '```aitf-fig\ngrid\n  a\nend\na: box green "\xf0\x9f\x9f\xa2 AFFIRM"\n```\n' >docs/g.md
+  ok "render: an emoji is refused, because the fonts have none" row "$("$SH" render docs/g.md)" '^FAILED +figure 1 +line 4: .* cannot be drawn'
+fi
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

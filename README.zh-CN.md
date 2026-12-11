@@ -85,7 +85,9 @@ rules.skeptic = research                # 该角色接收的规则主题
 
 图默认关闭。在请求中加上 `fig` 一词，只在该次运行中开启。例如：`/deep_judge fig <对象>`。
 
-- **结果中的图**：运行的最后一份文档（裁决模式的裁决书、调研模式的报告、任务模式的总结）中会有最多 2 张 Mermaid 图，每张图配一行说明。图只展示正文中写明的内容，图中的裁决标记保留色点和原词。这是给撰写文档的 AI 的指令，因此模型可能不画图，或写出无法绘制的图。
+- **结果中的图**：运行的最后一份文档（裁决模式的裁决书、调研模式的报告、任务模式的总结）中会有最多 2 张图，每张图配一行说明。图只展示正文中写明的内容。这是给撰写文档的 AI 的指令，因此模型可能不画图，或写出无法绘制的图。这台电脑得到两种图中的哪一种，显示在 `aitf.sh detect` 的最后一行：
+  - **期刊图**：Python 3 装有 matplotlib 时（`python3 -m pip install matplotlib`；其他 Python 用 `AITF_PYTHON` 指定）。AI 写一个不含坐标、尺寸和样式的简短 `aitf-fig` 代码块（示例见下），`aitf.sh render <文档>` 在这台电脑上把它画到文档旁的 `figures/` 中：PDF 和 SVG（矢量，文字保持为文字）以及 PNG（300 dpi）。尺寸遵循 Nature 的图稿指南（[Nature](https://www.nature.com/nature/for-authors/final-submission)）：单栏 89 mm 或整页宽 183 mm，Arial 或 Helvetica，文字 5\~7 pt（公式中的上下标更小），分图字母 8 pt 粗体。文字不会缩小，放不下的图会失败，并给出所需的宽度。`render` 还会报告正文中没有的数字、穿过部件的箭头和任何字体都没有的字符，由作者把代码块修改一次。表情符号无法绘制，因此裁决标记写成词，放在绿色、红色或橙色的部件上。
+  - **Mermaid 图**：其他情况。图中的裁决标记保留色点和原词。
 - **运行过程图**：运行目录中的 `process.md`。由 `aitf.sh fig <运行目录>` 仅根据记录绘制，不调用 AI。每次调用是一个方框：角色、AI、`ok`（绿色）或 `FAILED`（红色）、发送和接收的字节数、秒数。虚线箭头连接同一轮中对同一角色的再次调用（例如失败的调用和接手该角色的调用）。灰色方框是宿主自己写在轮次目录中的答案。宿主在轮次目录之外做的事不会画出。
 
 无论是否指定 `fig`，每次调用都会在其轮次目录的 `calls.tsv` 中记录一行，因此已结束的运行也可以用 `aitf.sh fig <运行目录>` 绘制。用 0.2.3 及更早版本进行的运行没有这项记录，方框中会显示 `call not recorded`。下面是在第一轮中 Codex 失败、coder 角色由 Claude Sonnet 接手的一次运行中，该命令输出的内容（数字为示例）。
@@ -111,6 +113,24 @@ flowchart LR
 ```
 
 GitHub 会把 Mermaid 代码块绘制成图（[GitHub 文档](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)）。在不支持 Mermaid 的查看器中，它显示为文本。
+
+下面是 AI 所写的 `aitf-fig` 代码块示例（虚构的例子）：一个带图例的分图、放在网格上的三个部件和两个箭头。完整格式（并排的分图、带小图表的卡片、公式）见 `aitf.sh figbrief` 输出的指令 [fig/brief.md](skills/aitf/fig/brief.md)。
+
+```aitf-fig
+width 120
+panel A "Pipeline"
+legend blue "learned" | grey "fixed"
+grid
+  src  enc  out
+end
+src: box grey "raw input"
+enc: card blue "Encoder" "2 layers; 64 units" badge=E1
+out: circle navy "$\Sigma$"
+src -> enc : grey
+enc -> out : blue "z"
+```
+
+期刊可能要求注明帮助制作图的工具。例如 Elsevier 允许在流程图、示意图等说明性图中借助 AI，条件是在图注和 AI 使用声明中注明工具；不允许用 AI 生成或修改研究结果图像（[Elsevier](https://www.elsevier.com/about/policies-and-standards/generative-ai-policies-for-journals)）。
 
 ## 基本规则
 
@@ -230,6 +250,8 @@ aitf.sh ask <角色> <问题文件> <答案文件>  调用一次
 aitf.sh run <目录>                     同时调用目录中的 <角色>.prompt.md
 aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并打包
 aitf.sh fig <运行目录>                 根据记录把运行过程画成 Mermaid 图
+aitf.sh figbrief                      运行最后一份文档的图指令：期刊图或 Mermaid
+aitf.sh render <文档>             把文档中的 aitf-fig 代码块画成 PDF、SVG 和 PNG
 ```
 
 `run` 为每个角色输出一行：`ok` 或 `FAILED`、提供方、模型和 effort，以及发送和接收的字节数。失败时显示 CLI 日志中最后一条含有 error、limit、denied 或 timed out 的行（没有则显示最后一行）以及日志路径。
@@ -268,7 +290,7 @@ aitf.sh fig <运行目录>                 根据记录把运行过程画成 Mer
 bash tests/test.sh
 ```
 
-用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（218 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
+用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（254 项，不调用 AI；其中画图的 23 项只在 Python 3 装有 matplotlib 时运行，GitHub Actions 工作流不安装 matplotlib）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
 
 用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28，从 0.2.2 那一行起为 1.5.29）：
 
@@ -290,10 +312,11 @@ bash tests/test.sh
 | 标签、路径和 coder 的 effort（0.2.4） | 用 `aitf.sh pack` 重新打包上述运行的记录：之前两轮传递的文件中项目的绝对路径分别出现 18 次和 15 次，同一个 AI 在两轮中的标签不同；之后为 0 次，两轮标签相同。Codex `coder` 角色的 `ping`：Codex 的记录中 effort 为 `high`（上述运行的 2 次 Codex 调用没有 effort） |
 | 标记与语言（0.2.4） | 把同样的三条主张（一条正确、一条错误、一条无法核实）分别用英语、韩语、日语、中文写出，各发送给 Claude Sonnet、Codex（effort low）和 Antigravity。只带 core 规则，关闭网页搜索：12 次调用全部有回答，每种语言 20\~22 秒。12 个回答中，三种标记都是英文并带色点，顺序为 AFFIRM、REJECT、HOLD；AFFIRM 和 REJECT 带 `[INFERRED]`，HOLD 带理由，回答使用请求的语言。9 个非英文回答都有图例行，其用词因 AI 而异。发送 98,913 B，接收 5,343 B |
 | 图（0.2.4） | 把上面的三条主张写成一个韩语请求，加上 `fig` 所添加的 `FIGURES` 行，发送给 Claude Opus、Codex（effort low）和 Antigravity，关闭网页搜索：3 次调用全部有回答，用时 10 秒、12 秒、44 秒。每个回答都有 1 张 Mermaid 图，图下有一行说明，所有标签都在双引号内，图中的三种标记都带色点。这 3 张图，以及 `aitf.sh fig` 根据该次运行的记录生成的 `process.md`，都由 Mermaid 渲染器（mermaid.ink）成功绘制（HTTP 200；故意写坏的图返回 400）。发送 32,883 B，接收 3,547 B |
+| 期刊图（0.2.4） | 在 macOS、Python 3.14.4、matplotlib 3.10.8 上，`render` 把测试图（一个宽 120 mm 的分图；三个分图、含全部 9 种小图形、宽 183 mm）画成嵌入字体且没有栅格图像的 PDF、文字 5\~8 pt 的 SVG 和 PNG；对超出 `width` 的图拒绝绘制，并给出所需宽度。隐藏 matplotlib 时，`detect` 和 `figbrief` 给出 Mermaid 形式，`render` 说明要安装什么，测试在跳过 23 项画图检查后通过。2026-12-12 把一个虚构的韩语请求连同 `figbrief` 的输出发送给 Codex（effort low），关闭网页搜索：1 次调用，有回答，14 秒，发送 11,688 B，接收 1,423 B。其 `aitf-fig` 代码块第一次就画成（89 x 65 mm，没有 `check` 行），五个步骤各一张卡片，各带数字和单位。粗体卡片标题中的韩文按常规字重绘制：matplotlib 只找到 Apple SD Gothic Neo 的常规字重 |
 
 表中前 7 行是在 0.2.0 早期构建上运行的，之后没有再次运行。此后的改动通过离线测试和表中其后的各行确认。在 0.2.1 中只重新运行了其中的 `install.sh`、`detect`、`ping`，在 0.2.2 中只重新运行了 `ping` 和 0.2.2 那一行，在 0.2.3 中只重新运行了 Codex `coder` 角色的 `ping`、0.2.3 那一行和完整运行 `/deep_judge` 的那一行，在 0.2.4 中只重新运行了 Codex `coder` 角色的 `ping` 和 0.2.4 的各行。
 
-未能确认的：`ollama` 和 `gdr` 的真实调用，未登录状态下 `detect` 的显示（两者都只用模拟的 CLI 检查过），ChatGPT 桌面应用，在 Linux 和 Windows 上的真实 AI 调用，用韩语以外的语言进行的完整运行（上面的语言检查是每个 AI、每种语言各调用一次），在 Antigravity 中设置了 MCP 服务器时 Antigravity 对等方能否使用它（测试用的电脑上没有设置服务器），在其他 CLI 版本上上述限制是否相同，Codex 对等方的读取限制在 Linux 和 Windows 上是否有效（只在 macOS 上确认过）。带 `fig` 的各模式完整运行（上面的检查是每个 AI 调用一次），以及图在各宿主的聊天窗口中如何显示，也未能确认。
+未能确认的：`ollama` 和 `gdr` 的真实调用，未登录状态下 `detect` 的显示（两者都只用模拟的 CLI 检查过），ChatGPT 桌面应用，在 Linux 和 Windows 上的真实 AI 调用，用韩语以外的语言进行的完整运行（上面的语言检查是每个 AI、每种语言各调用一次），在 Antigravity 中设置了 MCP 服务器时 Antigravity 对等方能否使用它（测试用的电脑上没有设置服务器），在其他 CLI 版本上上述限制是否相同，Codex 对等方的读取限制在 Linux 和 Windows 上是否有效（只在 macOS 上确认过）。带 `fig` 的各模式完整运行（上面的检查是每个 AI 调用一次），以及图在各宿主的聊天窗口中如何显示，也未能确认。期刊图方面，Linux 和 Windows 上的字体（没有 Arial、Helvetica、Liberation Sans 或 Arimo 时用 DejaVu Sans 绘制）、Claude 和 Gemini 对等方是否遵循 `aitf-fig` 格式，以及收到 `FAILED` 行后的修正调用，也未能确认。
 
 ## 限制与注意事项
 

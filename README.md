@@ -85,7 +85,9 @@ Design rationale:
 
 Figures are off by default. Add the word `fig` to a request to turn them on for that run, for example `/deep_judge fig <target>`.
 
-- **In the result**: the last document of the run (the verdict in judge mode, the report in research mode, the summary in task mode) gets up to 2 Mermaid figures, each with a one-line caption. A figure shows only what the text states, and a verdict mark in a figure keeps its color dot and its word. This is an instruction to the AI that writes the document: a model can leave the figure out, or write one that cannot be drawn.
+- **In the result**: the last document of the run (the verdict in judge mode, the report in research mode, the summary in task mode) gets up to 2 figures, each with a one-line caption. A figure shows only what the text states. This is an instruction to the AI that writes the document: a model can leave the figure out, or write one that cannot be drawn. The last line of `aitf.sh detect` shows which of two kinds this computer gets:
+  - **Journal figures**, when Python 3 has matplotlib (`python3 -m pip install matplotlib`, or name another Python in `AITF_PYTHON`). The AI writes a short `aitf-fig` block (example below) with no coordinates, sizes or styles, and `aitf.sh render <document>` draws it on this computer into `figures/` beside the document: PDF and SVG (vector, the text stays text) and PNG (300 dpi). Sizes follow Nature's artwork guide ([Nature](https://www.nature.com/nature/for-authors/final-submission)): 89 mm for one column or 183 mm for the page width, Arial or Helvetica, text 5 to 7 pt (sub- and superscripts in math are smaller), panel letters 8 pt bold. Text never shrinks: a figure that does not fit fails and says the width it needs. `render` also reports a number that is not in the text, an arrow that crosses a part and a character that no font has, and the author fixes the block once. A verdict mark is written as its word on a green, red or orange part, because emoji cannot be drawn.
+  - **Mermaid figures** otherwise. A verdict mark in a figure keeps its color dot and its word.
 - **Of the run**: `process.md` in the run folder, drawn by `aitf.sh fig <run-dir>` from the records, with no call to an AI. One box per call: role, AI, `ok` (green) or `FAILED` (red), bytes sent and received, seconds. A dashed arrow joins a call to the next call of the same role in that round, for example a failed call and the call that took its role over. A grey box is an answer that the host wrote itself in a round folder. What the host did outside the round folders is not drawn.
 
 Each call is recorded as one line of `calls.tsv` in its round folder, with or without `fig`, so `aitf.sh fig <run-dir>` also draws a run that has ended. A run made with 0.2.3 or earlier has no such record, and its boxes say `call not recorded`. Below is what the command prints for a run in which Codex failed in the first round and Claude Sonnet took the coder role over (the numbers are examples).
@@ -111,6 +113,24 @@ flowchart LR
 ```
 
 GitHub draws Mermaid blocks ([GitHub Docs](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)). A viewer without Mermaid support shows them as text.
+
+An `aitf-fig` block as an AI writes it (a made-up example): one panel with a legend, three parts on a grid and two arrows. The whole format (panels side by side, cards with a small chart, math) is in [fig/brief.md](skills/aitf/fig/brief.md), the instructions that `aitf.sh figbrief` prints.
+
+```aitf-fig
+width 120
+panel A "Pipeline"
+legend blue "learned" | grey "fixed"
+grid
+  src  enc  out
+end
+src: box grey "raw input"
+enc: card blue "Encoder" "2 layers; 64 units" badge=E1
+out: circle navy "$\Sigma$"
+src -> enc : grey
+enc -> out : blue "z"
+```
+
+A journal may ask you to name the tool that helped make a figure. Elsevier, for example, allows AI help with explanatory figures such as flow charts and schematics when the tool is named in the caption and in the AI declaration, and does not allow AI to create or alter images of research results ([Elsevier](https://www.elsevier.com/about/policies-and-standards/generative-ai-policies-for-journals)).
 
 ## Built-in rules
 
@@ -230,6 +250,8 @@ aitf.sh ask <role> <prompt> <answer>  one call
 aitf.sh run <dir>                     call every <role>.prompt.md in the folder at the same time
 aitf.sh pack <dir> [title]            anonymize the answers as A, B, C and bundle them
 aitf.sh fig <run-dir>                 draw a run as a Mermaid flowchart, from its records
+aitf.sh figbrief                      figure instructions for a run's last document: journal figures or Mermaid
+aitf.sh render <document>             draw the aitf-fig blocks of a document as PDF, SVG and PNG
 ```
 
 `run` prints one line per role: `ok` or `FAILED`, the provider, model and effort, and the bytes sent and received. For a failure it shows the last line of the CLI's log that names an error, a limit, a denial or a timeout (else the last line), and the path of the log.
@@ -268,7 +290,7 @@ These limits are set with each CLI's own permission features and were checked on
 bash tests/test.sh
 ```
 
-It checks `aitf.sh` and `install.sh` with stub CLIs (218 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
+It checks `aitf.sh` and `install.sh` with stub CLIs (254 checks, no AI is called; the 23 that draw figures run only where Python 3 has matplotlib, which the GitHub Actions workflow does not install). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
 
 Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, and 1.5.29 from the 0.2.2 row on):
 
@@ -290,10 +312,11 @@ Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2
 | Labels, paths and the coder's effort (0.2.4) | The records of that run were packed again with `aitf.sh pack`: before, the absolute path of the project stood 18 and 15 times in the files passed on in the two rounds, and each AI had a different label in each round; after, 0 times, with the same label in both rounds. `ping` of the Codex `coder` role: Codex recorded the effort `high`, where the two Codex calls of that run had none |
 | Marks and languages (0.2.4) | The same three claims (one true, one false, one that cannot be checked) in English, Korean, Japanese and Chinese, each sent to Claude Sonnet, Codex (effort low) and Antigravity with the core rules only and web search off: 12 calls, all answered, 20 to 22 s per language. In all 12 answers the three marks were in English with their color dots, in the order AFFIRM, REJECT, HOLD; AFFIRM and REJECT carried `[INFERRED]`, HOLD carried its reason, and the answer was in the language of the request. The 9 answers that were not in English each had a legend line; its words differed between the AIs. 98,913 B sent, 5,343 B received |
 | Figures (0.2.4) | The three claims above in one request in Korean, with the `FIGURES` line that `fig` adds, sent to Claude Opus, Codex (effort low) and Antigravity with web search off: 3 calls, all answered, in 10, 12 and 44 s. Each answer had one Mermaid figure with a caption line under it, every label in double quotes, and the three marks in the figure with their color dots. A Mermaid renderer (mermaid.ink) drew all 3 figures and the `process.md` that `aitf.sh fig` made from the record of that run (HTTP 200; a figure broken on purpose got 400). 32,883 B sent, 3,547 B received |
+| Journal figures (0.2.4) | On macOS with Python 3.14.4 and matplotlib 3.10.8, `render` drew the test figures (one panel 120 mm wide; three panels with all 9 glyphs, 183 mm wide) as PDF with embedded fonts and no raster image, SVG with text from 5 to 8 pt, and PNG; it refused a figure wider than its `width` and named the width needed. With matplotlib hidden, `detect` and `figbrief` gave the Mermaid form, `render` said what to install, and the tests passed with the 23 drawing checks skipped. On 2026-12-12, one made-up request in Korean with the `figbrief` output went to Codex (effort low) with web search off: answered in one call, 14 s, 11,688 B sent, 1,423 B received. Its `aitf-fig` block drew on the first try (89 x 65 mm, no `check` line), with one card for each of the five steps, each with its numbers and units. Korean letters in the bold card titles were drawn in the regular weight: matplotlib found only the regular face of Apple SD Gothic Neo |
 
 The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the rows after those. For 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again; for 0.2.2, only `ping` and the 0.2.2 row; for 0.2.3, only `ping` of the Codex `coder` role, the 0.2.3 row and the full `/deep_judge` row; for 0.2.4, only `ping` of the Codex `coder` role and the 0.2.4 rows.
 
-Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, a full run in a language other than Korean (the language check above was one call per AI and language), whether an Antigravity peer can use MCP servers set up in Antigravity (none was set up on the test computer), whether the limits above hold on other CLI versions, whether the read limit of Codex peers works on Linux and Windows (it was checked on macOS only). Also not checked: `fig` in a full run of each mode (the check above was one call per AI), and how the chat window of each host shows the figures.
+Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, a full run in a language other than Korean (the language check above was one call per AI and language), whether an Antigravity peer can use MCP servers set up in Antigravity (none was set up on the test computer), whether the limits above hold on other CLI versions, whether the read limit of Codex peers works on Linux and Windows (it was checked on macOS only). Also not checked: `fig` in a full run of each mode (the check above was one call per AI), and how the chat window of each host shows the figures. For journal figures, also not checked: fonts on Linux and Windows (without Arial, Helvetica, Liberation Sans or Arimo, the renderer uses DejaVu Sans), whether Claude and Gemini peers follow the `aitf-fig` format, and the repair call after a `FAILED` line.
 
 ## Limitations and cautions
 

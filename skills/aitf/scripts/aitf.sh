@@ -11,6 +11,8 @@
 #   aitf.sh run <dir>                     every <role>.prompt.md in <dir>, in parallel -> <role>.answer.md
 #   aitf.sh pack <dir> [title]            anonymize <dir>/*.answer.md -> <dir>/pack/all.md, for-<role>.md, labels.tsv
 #   aitf.sh fig <run-dir>                 the run as a Mermaid flowchart: round, role, AI, ok or FAILED, bytes, seconds
+#   aitf.sh figbrief                      figure instructions for a run's last document: aitf-fig if render can draw it, else Mermaid
+#   aitf.sh render <document>             draw the aitf-fig blocks of <document> -> <dir>/figures/<name>-<n>.pdf, .svg, .png
 #
 # A role is a line "<role> = <provider> [model] [effort]" in roles.conf; "-" keeps the CLI's own default.
 # Providers: claude | codex | agy (login) - ollama (local) - gdr (Gemini Deep Research API, paid).
@@ -31,11 +33,15 @@
 # Prompts and answers in <project>/.aitf/ stay out of git: run, ask and pack write a .gitignore there if it has none.
 # pack gives a role the same label in every round directory of a run, and writes "./" where an answer has the
 #   absolute path of <project>; the answer files stay as they are.
+# render needs Python 3 with matplotlib, draws on this computer and sends nothing anywhere. Per figure it prints ok
+#   with the size and the files, FAILED with the line of the block and the reason, or check (a number that is not in
+#   the text, an arrow that crosses a part, a character that no font has).
 # Env: AITF_TIMEOUT=<seconds per call>  default 1200, gdr 3600
 #      AITF_SEARCH=0                    web off for codex (search) and claude (web tools); agy keeps its web search
 #      AITF_WRITE="<role> ..."          roles allowed to edit files in the project directory (codex only)
 #      AITF_READ=all                    codex peers read outside <project> too, as roles in AITF_WRITE always do
 #      AITF_SECRETS=allow               send a prompt although it holds key-shaped text
+#      AITF_PYTHON=<command>            the Python 3 with matplotlib for figbrief, render and detect (default python3, then python)
 set -u
 
 SKILL=$(cd "$(dirname "$0")/.." && pwd)
@@ -406,6 +412,34 @@ fig() { # fig <run-dir>: the run as a Mermaid flowchart, one group per round dir
     }'
 }
 
+figpy() { # figpy -> the first Python 3 that has matplotlib: $AITF_PYTHON, else python3, else python
+  local p
+  if [ -n "${AITF_PYTHON:-}" ]; then set -- "$AITF_PYTHON"; else set -- python3 python; fi
+  for p in "$@"; do
+    "$p" -c 'import sys, matplotlib; sys.exit(sys.version_info < (3, 8))' >/dev/null 2>&1 && { echo "$p"; return 0; }
+  done
+  return 1
+}
+
+figbrief() { # figbrief: the figure instructions for a run's last document, in the form this computer can draw
+  local p
+  if p=$(figpy); then
+    echo "journal figures: on ($p with matplotlib)" >&2
+    cat "$SKILL/fig/brief.md"
+  else
+    echo "journal figures: off, Mermaid instead (no Python 3 with matplotlib)" >&2
+    cat "$SKILL/fig/brief-mermaid.md"
+  fi
+}
+
+render() { # render <document>: draw its aitf-fig blocks to <dir>/figures/<name>-<n>.pdf, .svg and .png
+  local f=$1 p
+  [ -f "$f" ] || { echo "no such file: $f" >&2; return 2; }
+  grep -q '```aitf-fig' "$f" || { echo "no aitf-fig block in $f"; return 0; }
+  p=$(figpy) || { echo "skipped: journal figures need Python 3 with matplotlib: python3 -m pip install matplotlib"; return 2; }
+  "$p" "$SKILL/fig/aitf_fig.py" "$f"
+}
+
 roles() { # roles [dir]
   local d=$1 r spec cli
   anchor "$d"
@@ -512,6 +546,11 @@ detect() { # per provider: is the CLI installed, and does its own status command
     esac
     printf '%-9s %-8s %-14s %s\n' "$p" found "$state" "$next"
   done
+  if p=$(figpy); then
+    printf '%-9s %s\n' figures "journal figures on: $p with matplotlib"
+  else
+    printf '%-9s %s\n' figures "Mermaid only; for journal figures (PDF, SVG, PNG): python3 -m pip install matplotlib"
+  fi
 }
 
 case ${1:-} in
@@ -524,5 +563,7 @@ case ${1:-} in
   run) [ $# -eq 2 ] || { usage; exit 2; }; run "$2" ;;
   pack) [ $# -ge 2 ] || { usage; exit 2; }; pack "$2" "${3:-Answer}" ;;
   fig) [ $# -eq 2 ] || { usage; exit 2; }; fig "$2" ;;
+  figbrief) figbrief ;;
+  render) [ $# -eq 2 ] || { usage; exit 2; }; render "$2" ;;
   *) usage; exit 2 ;;
 esac
