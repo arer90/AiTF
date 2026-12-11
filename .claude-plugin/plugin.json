@@ -1,0 +1,11 @@
+{
+  "name": "aitf",
+  "version": "0.2.0",
+  "description": "AiTF (AI Task Force): Claude, Codex and Antigravity as leader, coder, researcher and presenter. Parallel calls through their login-based CLIs, anonymous cross-evaluation, one leader verdict.",
+  "author": {
+    "name": "AiTF contributors"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/arer90/AiTF",
+  "homepage": "https://github.com/arer90/AiTF"
+}

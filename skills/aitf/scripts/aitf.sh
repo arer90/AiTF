@@ -1,0 +1,364 @@
+#!/usr/bin/env bash
+# aitf.sh - send prompts to AI CLIs by role, in parallel, and collect the answers.
+#
+#   aitf.sh detect                        provider CLIs on this machine: installed? logged in?
+#   aitf.sh roles [dir]                   who plays which role: provider, model, effort, rule topics
+#   aitf.sh set <role> <provider> [model] [effort]   change a role in your settings (every project)
+#   aitf.sh set rules.<role> <topic> ...  change the rule topics a role receives
+#   aitf.sh ping [role ...]               connection test: one short call per distinct setting
+#   aitf.sh rules <role> [dir]            the rules text that <role> receives
+#   aitf.sh ask <role> <prompt> <answer>  one call
+#   aitf.sh run <dir>                     every <role>.prompt.md in <dir>, in parallel -> <role>.answer.md
+#   aitf.sh pack <dir> [title]            anonymize <dir>/*.answer.md -> <dir>/pack/all.md, for-<role>.md, labels.tsv
+#
+# A role is a line "<role> = <provider> [model] [effort]" in roles.conf; "-" keeps the CLI's own default.
+# Providers: claude | codex | agy (login) - ollama (local) - gdr (Gemini Deep Research API, paid).
+# First match wins: <dir>/roles.conf, <dir>/../roles.conf, <project>/.aitf/roles.conf,
+#   ~/.config/aitf/roles.conf, then the roles.conf shipped with this skill.
+# Every prompt is sent as rules/core.md + the topics of "rules.<role> = ..." + the prompt file, in which
+#   a line "@include <file>" is replaced by that file. Rule files are looked up in <project>/.aitf/rules/,
+#   ~/.config/aitf/rules/, then this skill's rules/.
+# <project> is the directory whose .aitf/ holds <dir> (else the current directory); peers run there.
+# Env: AITF_TIMEOUT=<seconds per call>  default 1200, gdr 3600
+#      AITF_SEARCH=0                    turn off codex web search
+#      AITF_WRITE="<role> ..."          roles allowed to edit files in the project directory (codex only)
+set -u
+
+SKILL=$(cd "$(dirname "$0")/.." && pwd)
+USERCONF=${XDG_CONFIG_HOME:-$HOME/.config}/aitf
+
+PROJ=.aitf # the project's .aitf directory
+ROOT=         # the project directory, when the run directory is inside its .aitf
+NORULES=      # set by ping only: send the prompt without the rules
+
+anchor() { # anchor <dir>: point PROJ and ROOT at the .aitf directory that holds <dir>
+  local d
+  [ -n "$1" ] || return 0
+  d=$(cd "$1" 2>/dev/null && pwd -P) || return 0
+  while [ -n "$d" ]; do
+    if [ "${d##*/}" = .aitf ]; then
+      PROJ=$d
+      ROOT=${d%/.aitf}
+      return 0
+    fi
+    d=${d%/*}
+  done
+}
+
+abspath() { printf '%s/%s' "$(cd "$(dirname "$1")" && pwd -P)" "$(basename "$1")"; }
+
+usage() { awk 'NR > 1 && /^#/ { print substr($0, 3); next } NR > 1 { exit }' "$0"; }
+
+conf_get() { # conf_get <key> <dir> -> value of the first "<key> = value" line in the lookup chain
+  local k=$1 d=$2 f v
+  for f in ${d:+"$d/roles.conf" "$d/../roles.conf"} "$PROJ/roles.conf" "$USERCONF/roles.conf" "$SKILL/roles.conf"; do
+    [ -f "$f" ] || continue
+    v=$(awk -v k="$k" '{
+      line = $0; sub(/#.*/, "", line); i = index(line, "="); if (!i) next
+      key = substr(line, 1, i - 1); val = substr(line, i + 1)
+      gsub(/^[ \t]+|[ \t]+$/, "", key); gsub(/^[ \t]+|[ \t]+$/, "", val)
+      if (key == k && val != "") { print val; exit }
+    }' "$f")
+    [ -n "$v" ] && { printf '%s' "$v"; return 0; }
+  done
+  return 1
+}
+
+spec_of() { # spec_of <role> <dir> -> "provider [model] [effort]"; a provider name is a role too
+  conf_get "$1" "$2" && return 0
+  case $1 in claude | codex | agy | ollama | gdr) printf '%s' "$1" ;; *) return 1 ;; esac
+}
+
+role_names() { # every role named in the lookup chain, shipped ones first
+  local d=$1 f
+  for f in "$SKILL/roles.conf" "$USERCONF/roles.conf" "$PROJ/roles.conf" ${d:+"$d/../roles.conf" "$d/roles.conf"}; do
+    [ -f "$f" ] && sed -n 's/^[[:space:]]*\([A-Za-z0-9_-][A-Za-z0-9_-]*\)[[:space:]]*=.*/\1/p' "$f"
+  done | awk '!seen[$0]++'
+}
+
+rule_file() { # rule_file <topic> -> the first rule file for that topic: project, user, then shipped
+  local f
+  for f in "$PROJ/rules/$1.md" "$USERCONF/rules/$1.md" "$SKILL/rules/$1.md"; do
+    [ -f "$f" ] && { printf '%s' "$f"; return 0; }
+  done
+  return 1
+}
+
+rules_text() { # rules_text <role> <dir> -> core rules plus the role's topics; fails if a topic has no file
+  local t f rc=0
+  for t in core $(conf_get "rules.$1" "$2"); do
+    if f=$(rule_file "$t"); then
+      cat "$f"
+      echo
+    else
+      echo "no rule file for topic '$t'" >&2
+      rc=1
+    fi
+  done
+  return $rc
+}
+
+build() { # build <role> <prompt-file> <dir> -> rules, then the prompt with its @include lines expanded
+  local line f
+  if [ -z "$NORULES" ]; then
+    rules_text "$1" "$3" || return 1
+    printf -- '---\n\n'
+  fi
+  while IFS= read -r line || [ -n "$line" ]; do
+    case $line in
+      "@include "*)
+        f=${line#@include }
+        f=${f%"${f##*[![:space:]]}"}
+        case $f in /*) ;; *) f=$3/$f ;; esac
+        [ -f "$f" ] || { echo "missing include: $f" >&2; return 1; }
+        cat "$f"
+        echo ;;
+      *) printf '%s\n' "$line" ;;
+    esac
+  done <"$2"
+}
+
+call() { # call <provider> <model> <effort> <prompt-file> <answer-file> <write: 1 or empty>
+  # Runs in a background subshell; exec makes the CLI itself the process to kill on timeout.
+  local p=$1 m=$2 e=$3 in=$4 out=$5 w=$6 search=--search sandbox=read-only
+  [ -z "$ROOT" ] || cd "$ROOT" || exit 2
+  case $p in
+    claude)
+      exec env -u CLAUDECODE claude -p --strict-mcp-config \
+        --tools "Read,Grep,Glob,WebSearch,WebFetch" --allowedTools "Read,Grep,Glob,WebSearch,WebFetch" \
+        ${m:+--model "$m"} ${e:+--effort "$e"} <"$in" >"$out" 2>"$out.log" ;;
+    codex)
+      [ "${AITF_SEARCH:-1}" = 0 ] && search=
+      [ -n "$w" ] && sandbox=workspace-write
+      exec codex $search exec --skip-git-repo-check -s "$sandbox" \
+        ${m:+-m "$m"} ${e:+-c "model_reasoning_effort=\"$e\""} -o "$out" - <"$in" >"$out.log" 2>&1 ;;
+    agy)
+      exec agy --sandbox ${m:+--model "$m"} ${e:+--effort "$e"} --print "$(cat "$in")" >"$out" 2>"$out.log" </dev/null ;;
+    ollama)
+      [ -n "$m" ] || { echo "ollama needs a model: <role> = ollama <model>" >"$out.log"; exit 2; }
+      exec ollama run "$m" <"$in" >"$out" 2>"$out.log" ;;
+    gdr)
+      exec gemini-api agent run "$(cat "$in")" --agent "${m:-deep-research-preview-04-2026}" >"$out" 2>"$out.log" </dev/null ;;
+  esac
+}
+
+ask() { # ask <role> <prompt-file> <answer-file>
+  local role=$1 in=$2 out=$3 d spec p m e w= sent t n=0 rc pid
+  [ -r "$in" ] || { echo "FAILED $role: cannot read $in" >&2; return 2; }
+  in=$(abspath "$in")
+  out=$(abspath "$out")
+  d=$(dirname "$in")
+  anchor "$d"
+  spec=$(spec_of "$role" "$d") || { echo "FAILED $role: no such role in roles.conf" >&2; return 2; }
+  set -- $spec
+  p=$1 m=${2:-} e=${3:-}
+  [ "$m" = - ] && m=
+  [ "$e" = - ] && e=
+  case $p in claude | codex | agy | ollama | gdr) ;; *) echo "FAILED $role: unknown provider '$p'" >&2; return 2 ;; esac
+  case " ${AITF_WRITE:-} " in *" $role "*) w=1 ;; esac
+  if [ -n "$w" ] && [ "$p" != codex ]; then echo "FAILED $role: write mode works with codex only" >&2; return 2; fi
+  : >"$out"
+  sent=${out%.answer.md}.sent.md
+  build "$role" "$in" "$d" >"$sent" 2>"$out.log" || { echo "FAILED $role: $(cat "$out.log")" >&2; return 2; }
+  t=${AITF_TIMEOUT:-1200}
+  [ "$p" = gdr ] && t=${AITF_TIMEOUT:-3600}
+  call "$p" "$m" "$e" "$sent" "$out" "$w" &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$n" -ge "$t" ]; then
+      kill "$pid" 2>/dev/null
+      echo "timed out after ${t}s" >>"$out.log"
+      break
+    fi
+    sleep 2
+    n=$((n + 2))
+  done
+  wait "$pid"
+  rc=$?
+  if [ $rc -eq 0 ] && [ ! -s "$out" ]; then
+    rc=1
+    echo "empty answer" >>"$out.log"
+  fi
+  if [ $rc -ne 0 ]; then
+    sent=$(tail -n 1 "$out.log" 2>/dev/null | cut -c1-200)
+    [ -n "$NORULES" ] || sent="$sent [log: $out.log]" # ping deletes its files, so it names no log
+    echo "FAILED $role ($p, exit $rc): $sent" >&2
+  fi
+  return $rc
+}
+
+run() { # run <dir>
+  local d=$1 f role code msg rc=0 found=0
+  anchor "$d"
+  for f in "$d"/*.prompt.md; do
+    [ -e "$f" ] || continue
+    found=1
+    role=$(basename "$f" .prompt.md)
+    rm -f "$d/$role.status"
+    (
+      msg=$(ask "$role" "$f" "$d/$role.answer.md" 2>&1 >/dev/null)
+      printf '%s\n%s\n' "$?" "$msg" >"$d/$role.status"
+    ) &
+  done
+  [ $found -eq 1 ] || { echo "no <role>.prompt.md files in $d" >&2; return 2; }
+  wait
+  for f in "$d"/*.prompt.md; do
+    role=$(basename "$f" .prompt.md)
+    { read -r code; read -r msg; } <"$d/$role.status"
+    if [ "$code" = 0 ]; then
+      echo "ok      $role  ($(spec_of "$role" "$d"))"
+    else
+      echo "FAILED  $role  ${msg#FAILED $role}"
+      rc=1
+    fi
+  done
+  return $rc
+}
+
+pack() { # pack <dir> [title]: label the answers A, B, C... in random order, without names
+  local d=$1 title=$2 f role other L i=0 tab
+  tab=$(printf '\t')
+  anchor "$d"
+  mkdir -p "$d/pack"
+  rm -f "$d/pack/"*.md "$d/pack/labels.tsv"
+  for f in "$d"/*.answer.md; do
+    [ -s "$f" ] && echo "$RANDOM $(basename "$f" .answer.md)"
+  done | sort -n | cut -d' ' -f2- | while IFS= read -r role; do
+    i=$((i + 1))
+    L=$(printf "\\$(printf '%03o' $((64 + i)))")
+    printf '%s\t%s\t%s\n' "$L" "$role" "$(spec_of "$role" "$d" || echo '?')"
+  done >"$d/pack/labels.tsv"
+  [ -s "$d/pack/labels.tsv" ] || { echo "no answers in $d" >&2; return 2; }
+  while IFS=$tab read -r L role _; do
+    {
+      printf '## %s %s\n\n' "$title" "$L"
+      cat "$d/$role.answer.md"
+      printf '\n'
+    } >"$d/pack/.one"
+    cat "$d/pack/.one" >>"$d/pack/all.md"
+    while IFS=$tab read -r _ other _; do
+      [ "$other" = "$role" ] || cat "$d/pack/.one" >>"$d/pack/for-$other.md"
+    done <"$d/pack/labels.tsv"
+  done <"$d/pack/labels.tsv"
+  rm -f "$d/pack/.one"
+  echo "packed $(wc -l <"$d/pack/labels.tsv" | tr -d ' ') answers into $d/pack (who is who: labels.tsv)"
+}
+
+roles() { # roles [dir]
+  local d=$1 r spec cli
+  anchor "$d"
+  printf '%-12s %-8s %-24s %-8s %-8s %s\n' ROLE PROVIDER MODEL EFFORT CLI RULES
+  for r in $(role_names "$d"); do
+    spec=$(spec_of "$r" "$d") || continue
+    set -- $spec
+    cli=$1
+    [ "$cli" = gdr ] && cli=gemini-api
+    if command -v "$cli" >/dev/null 2>&1; then cli=found; else cli=missing; fi
+    printf '%-12s %-8s %-24s %-8s %-8s %s\n' "$r" "$1" "${2:--}" "${3:--}" "$cli" "core $(conf_get "rules.$r" "$d")"
+  done
+  if [ -f "$USERCONF/roles.conf" ]; then
+    echo "your settings: $USERCONF/roles.conf"
+  elif [ ! -f "$PROJ/roles.conf" ]; then
+    echo "your settings: none yet, the shipped defaults are in use (first run: do setup mode)"
+  fi
+  if [ -f "$PROJ/roles.conf" ]; then echo "project settings: $PROJ/roles.conf"; fi
+}
+
+set_conf() { # set_conf <key> <value...>: write "<key> = <value>" to the user's roles.conf
+  local k=$1 f=$USERCONF/roles.conf t
+  shift
+  case $k in
+    rules.*)
+      for t in "$@"; do
+        rule_file "$t" >/dev/null || { echo "no rule file for topic '$t'" >&2; return 2; }
+      done ;;
+    *[!A-Za-z0-9_-]*) echo "bad role name '$k': letters, digits, - and _ only" >&2; return 2 ;;
+    *)
+      case $1 in
+        claude | codex | agy | ollama | gdr) ;;
+        *) echo "unknown provider '$1': use claude, codex, agy, ollama or gdr" >&2; return 2 ;;
+      esac ;;
+  esac
+  mkdir -p "$USERCONF" || return 2
+  [ -f "$f" ] || echo "# AiTF settings for every project: <role> = <provider> [model] [effort]" >"$f"
+  awk -v k="$k" '{
+    line = $0; sub(/#.*/, "", line); i = index(line, "="); key = substr(line, 1, i - 1)
+    gsub(/[ \t]/, "", key)
+    if (!(i && key == k)) print
+  }' "$f" >"$f.tmp" && mv "$f.tmp" "$f" || return 2
+  echo "$k = $*" >>"$f"
+  echo "saved: $k = $*  ($f)"
+}
+
+ping() { # ping [role ...]: one short call per distinct setting, without rules or web search
+  local d r spec seen="|" rc=0
+  d=$(mktemp -d "${TMPDIR:-/tmp}/aitf-ping.XXXXXX") || return 2
+  [ $# -gt 0 ] || set -- $(role_names "")
+  for r in "$@"; do
+    if ! spec=$(spec_of "$r" ""); then
+      echo "FAILED  $r  no such role in roles.conf"
+      rc=1
+      continue
+    fi
+    case $spec in gdr*) echo "skipped $r  ($spec: paid API, never called by ping)"; continue ;; esac
+    case $seen in *"|$spec|"*) echo "same    $r  ($spec)"; continue ;; esac
+    seen="$seen$spec|"
+    echo "Reply with the single word OK." >"$d/$r.prompt.md"
+  done
+  NORULES=1
+  AITF_SEARCH=0
+  AITF_TIMEOUT=${AITF_TIMEOUT:-180}
+  if ls "$d"/*.prompt.md >/dev/null 2>&1; then run "$d" || rc=1; fi
+  rm -rf "$d"
+  return $rc
+}
+
+quick() { # quick <command...>: exit status of a status command; 124 if it takes more than 20 seconds
+  local p n=0
+  "$@" </dev/null >/dev/null 2>&1 &
+  p=$!
+  while kill -0 "$p" 2>/dev/null; do
+    [ "$n" -lt 100 ] || { kill "$p" 2>/dev/null; return 124; }
+    sleep 0.2
+    n=$((n + 1))
+  done
+  wait "$p"
+}
+
+detect() { # per provider: is the CLI installed, and does its own status command say it is logged in
+  local p cli state next
+  printf '%-9s %-8s %-14s %s\n' PROVIDER CLI LOGIN NEXT
+  for p in claude codex agy ollama gdr; do
+    cli=$p state=ok next=
+    [ "$p" = gdr ] && cli=gemini-api
+    if ! command -v "$cli" >/dev/null 2>&1; then
+      case $p in
+        ollama) next="optional: local models" ;;
+        gdr) next="optional: paid Deep Research API" ;;
+        *) next="install the $cli CLI, then log in" ;;
+      esac
+      printf '%-9s %-8s %-14s %s\n' "$p" missing - "$next"
+      continue
+    fi
+    case $p in
+      claude) quick env -u CLAUDECODE claude auth status || { state="not logged in" next="run: claude auth login"; } ;;
+      codex) quick codex login status || { state="not logged in" next="run: codex login"; } ;;
+      agy) quick agy models || { state="not logged in" next="run: agy login"; } ;;
+      ollama) quick ollama list || { state="not running" next="run: ollama serve"; } ;;
+      gdr) state="not checked" next="paid API; check with: gemini-api whoami" ;;
+    esac
+    printf '%-9s %-8s %-14s %s\n' "$p" found "$state" "$next"
+  done
+}
+
+case ${1:-} in
+  detect) detect ;;
+  roles) roles "${2:-}" ;;
+  set) [ $# -ge 3 ] || { usage; exit 2; }; shift; set_conf "$@" ;;
+  ping) shift; ping "$@" ;;
+  rules) [ $# -ge 2 ] || { usage; exit 2; }; anchor "${3:-}"; rules_text "$2" "${3:-}" ;;
+  ask) [ $# -eq 4 ] || { usage; exit 2; }; ask "$2" "$3" "$4" ;;
+  run) [ $# -eq 2 ] || { usage; exit 2; }; run "$2" ;;
+  pack) [ $# -ge 2 ] || { usage; exit 2; }; pack "$2" "${3:-Answer}" ;;
+  *) usage; exit 2 ;;
+esac

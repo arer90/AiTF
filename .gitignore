@@ -1,0 +1,3 @@
+# run output of AiTF (prompts, answers, verdicts)
+.aitf/
+.DS_Store

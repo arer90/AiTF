@@ -1,0 +1,14 @@
+{
+  "name": "aitf",
+  "description": "AiTF (AI Task Force) for Claude Code, Codex and Antigravity",
+  "owner": {
+    "name": "AiTF contributors"
+  },
+  "plugins": [
+    {
+      "name": "aitf",
+      "source": ".",
+      "description": "Claude, Codex and Antigravity as leader, coder, researcher and presenter: parallel calls through their login-based CLIs, anonymous cross-evaluation, one leader verdict."
+    }
+  ]
+}

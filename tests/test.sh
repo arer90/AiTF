@@ -1,0 +1,305 @@
+#!/usr/bin/env bash
+# Offline tests for aitf.sh. Stub CLIs record how they were called; no AI is contacted.
+#   bash tests/test.sh
+set -u
+SH="$(cd "$(dirname "$0")" && pwd)/../skills/aitf/scripts/aitf.sh"
+T=$(mktemp -d "${TMPDIR:-/tmp}/aitf test.XXXXXX") # the space in the path is deliberate
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/bin" "$T/home" "$T/proj" "$T/calls"
+
+cat >"$T/bin/claude" <<'EOF'
+#!/usr/bin/env bash
+# Stub for every provider CLI: saves its arguments and prompt under $CALLS/<MARK>.*, then answers.
+name=$(basename "$0"); out=""; prompt=""; prev=""
+case " $* " in
+  *" auth status "* | *" login status "* | *" models "* | *" list "*)
+    case " ${STUB_LOGOUT:-} " in *" $name "*) exit 1 ;; esac
+    exit 0 ;;
+esac
+for a in "$@"; do
+  [ "$prev" = "-o" ] && out=$a
+  [ "$prev" = "--print" ] && prompt=$a
+  prev=$a
+done
+case $name in
+  claude | codex | ollama) prompt=$(cat) ;;
+  gemini-api) prompt=$3 ;;
+esac
+mark=$(printf '%s' "$prompt" | grep -o 'MARK-[a-z0-9]*' | head -1)
+mark=${mark:-nomark}
+printf '%s\n' "$@" >"$CALLS/$mark.args"
+printf '%s\n' "$prompt" >"$CALLS/$mark.prompt"
+pwd -P >"$CALLS/$mark.cwd"
+case $prompt in *STUB-SLEEP*) exec sleep 20 ;; esac
+case $prompt in *STUB-FAIL*) echo "boom" >&2; exit 3 ;; esac
+case $prompt in *STUB-EMPTY*) exit 0 ;; esac
+if [ -n "$out" ]; then echo "answer from $name for $mark" >"$out"; else echo "answer from $name for $mark"; fi
+EOF
+chmod +x "$T/bin/claude"
+for n in codex agy ollama gemini-api; do cp "$T/bin/claude" "$T/bin/$n"; done
+
+export PATH="$T/bin:$PATH" HOME="$T/home" CALLS="$T/calls"
+unset XDG_CONFIG_HOME AITF_WRITE AITF_SEARCH AITF_TIMEOUT CLAUDE_CONFIG_DIR CODEX_HOME
+cd "$T/proj" || exit 1
+
+pass=0
+fail=0
+ok() { # ok <description> <command...>
+  local d=$1
+  shift
+  if "$@" >/dev/null 2>&1; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL: $d"; fi
+}
+no() { ! "$@"; }
+has() { grep -qF -- "$2" "$1"; }            # has <file> <text>
+arg() { grep -qxF -- "$2" "$CALLS/$1.args"; } # arg <mark> <exact argument>
+row() { printf '%s\n' "$1" | grep -Eq -- "$2"; } # row <text> <regex>
+prompts() { # prompts <dir> <role>... : one prompt file per role, marked MARK-<role>
+  local d=$1 r
+  shift
+  mkdir -p "$d"
+  for r in "$@"; do printf 'ROLE: %s\nMARK-%s\n' "$r" "$r" >"$d/$r.prompt.md"; done
+}
+
+# 1. default roles
+out=$("$SH" roles)
+ok "roles: leader is claude opus" row "$out" '^leader +claude +opus '
+ok "roles: coder is codex gpt-6.2-astra" row "$out" '^coder +codex +gpt-6.2-astra +- '
+ok "roles: researcher is agy gemini-4-neon-high" row "$out" '^researcher +agy +gemini-4-neon-high '
+ok "roles: presenter is codex gpt-6.2-astra medium" row "$out" '^presenter +codex +gpt-6.2-astra +medium '
+ok "roles: rule topics listed" row "$out" '^coder .*core coding design'
+
+# 2. run: every role reaches its CLI with its model, effort and rules
+R="runs/r 1"
+prompts "$R" leader coder researcher presenter
+out=$("$SH" run "$R")
+rc=$?
+ok "run: exit 0" [ $rc -eq 0 ]
+ok "run: four ok lines" [ "$(printf '%s\n' "$out" | grep -c '^ok ')" -eq 4 ]
+ok "run: leader answered by claude" has "$R/leader.answer.md" "answer from claude for MARK-leader"
+ok "run: coder answered by codex" has "$R/coder.answer.md" "answer from codex for MARK-coder"
+ok "run: researcher answered by agy" has "$R/researcher.answer.md" "answer from agy for MARK-researcher"
+ok "claude: --model opus" arg MARK-leader opus
+ok "codex: -m gpt-6.2-astra" arg MARK-coder gpt-6.2-astra
+ok "codex: no effort override for coder" no grep -q model_reasoning_effort "$CALLS/MARK-coder.args"
+ok "codex: presenter effort medium" arg MARK-presenter 'model_reasoning_effort="medium"'
+ok "codex: read-only by default" arg MARK-coder read-only
+ok "codex: web search on by default" arg MARK-coder --search
+ok "codex: prompt comes from stdin" arg MARK-coder -
+ok "agy: --model gemini-4-neon-high" arg MARK-researcher gemini-4-neon-high
+ok "agy: --sandbox" arg MARK-researcher --sandbox
+for r in leader coder researcher presenter; do ok "rules: core sent to $r" has "$CALLS/MARK-$r.prompt" "(core)"; done
+ok "rules: leader gets plan" has "$CALLS/MARK-leader.prompt" "(plan)"
+ok "rules: leader gets design" has "$CALLS/MARK-leader.prompt" "(design)"
+ok "rules: coder gets coding" has "$CALLS/MARK-coder.prompt" "(coding)"
+ok "rules: coder gets design" has "$CALLS/MARK-coder.prompt" "(design)"
+ok "rules: coder does not get research" no has "$CALLS/MARK-coder.prompt" "(research)"
+ok "rules: researcher gets research" has "$CALLS/MARK-researcher.prompt" "(research)"
+ok "rules: presenter gets present" has "$CALLS/MARK-presenter.prompt" "(present)"
+ok "rules: come before the task" [ "$(grep -n '(core)' "$CALLS/MARK-coder.prompt" | head -1 | cut -d: -f1)" -lt "$(grep -n 'MARK-coder' "$CALLS/MARK-coder.prompt" | cut -d: -f1)" ]
+ok "run: assembled prompt is kept" has "$R/coder.sent.md" "MARK-coder"
+
+# 3. overrides: run dir > parent of a round dir > project > user > shipped
+mkdir -p "$HOME/.config/aitf/rules" .aitf/rules
+printf 'coder = claude sonnet high\nrules.coder = research\n' >"$HOME/.config/aitf/roles.conf"
+echo "researcher = codex - low   # keep the CLI model" >.aitf/roles.conf
+echo "USER-CORE" >"$HOME/.config/aitf/rules/core.md"
+echo "PROJECT-RESEARCH" >.aitf/rules/research.md
+R=runs/r2/r1-work
+prompts "$R" leader coder researcher presenter
+echo "leader = agy gemini-4-carbon-high" >runs/r2/roles.conf
+echo "presenter = claude haiku" >"$R/roles.conf"
+"$SH" run "$R" >/dev/null
+ok "override: run-level leader goes to agy" has "$R/leader.answer.md" "answer from agy"
+ok "override: run-level model" arg MARK-leader gemini-4-carbon-high
+ok "override: round-level presenter goes to claude" has "$R/presenter.answer.md" "answer from claude"
+ok "override: user-level coder goes to claude" has "$R/coder.answer.md" "answer from claude"
+ok "override: claude --model sonnet" arg MARK-coder sonnet
+ok "override: claude --effort high" arg MARK-coder high
+ok "override: project-level researcher goes to codex" has "$R/researcher.answer.md" "answer from codex"
+ok "override: '-' keeps the CLI model" no arg MARK-researcher -m
+ok "override: codex effort low" arg MARK-researcher 'model_reasoning_effort="low"'
+ok "override: user-level core rules replace the shipped ones" has "$CALLS/MARK-coder.prompt" "USER-CORE"
+ok "override: shipped core no longer sent" no has "$CALLS/MARK-coder.prompt" "(core)"
+ok "override: rules.coder remapped to research" has "$CALLS/MARK-coder.prompt" "PROJECT-RESEARCH"
+ok "override: coder lost coding rules" no has "$CALLS/MARK-coder.prompt" "(coding)"
+out=$("$SH" roles "$R")
+ok "override: roles table shows them" row "$out" '^leader +agy +gemini-4-carbon-high '
+out=$("$SH" rules coder "$R")
+ok "rules command prints what the role receives" row "$out" 'USER-CORE'
+rm -rf "$HOME/.config/aitf" .aitf
+
+# 4. @include, provider-name roles, extra roles, ask
+R=runs/r4
+mkdir -p "$R"
+echo "INCLUDED-TEXT" >"$R/inc.txt"
+printf 'MARK-inc\n@include inc.txt\nafter the include\n' >"$R/agy.prompt.md"
+printf 'local = ollama deepseek-r1:14b\ndr = gdr\nbare = ollama\n' >"$R/roles.conf"
+prompts "$R" local dr
+"$SH" run "$R" >/dev/null
+ok "include: file content is inlined" has "$CALLS/MARK-inc.prompt" "INCLUDED-TEXT"
+ok "include: directive line is removed" no has "$CALLS/MARK-inc.prompt" "@include"
+ok "provider name works as a role" has "$R/agy.answer.md" "answer from agy"
+ok "provider-name role uses the CLI model" no arg MARK-inc --model
+ok "ollama: model with a colon" arg MARK-local deepseek-r1:14b
+ok "gdr: default agent" arg MARK-dr deep-research-preview-04-2026
+printf 'MARK-ask\n' >"$R/q.md"
+"$SH" ask coder "$R/q.md" "$R/q.out.md"
+ok "ask: single call by role" has "$R/q.out.md" "answer from codex for MARK-ask"
+
+# 5. failures are reported, never hidden
+R=runs/r5
+mkdir -p "$R"
+printf 'MARK-miss\n@include nothere.txt\n' >"$R/coder.prompt.md"
+printf 'MARK-ghost\n' >"$R/ghost.prompt.md"
+printf 'MARK-empty STUB-EMPTY\n' >"$R/leader.prompt.md"
+printf 'MARK-boom STUB-FAIL\n' >"$R/researcher.prompt.md"
+printf 'MARK-bare\n' >"$R/bare.prompt.md"
+cp runs/r4/roles.conf "$R/roles.conf"
+out=$("$SH" run "$R" 2>&1)
+rc=$?
+ok "fail: run exits non-zero" [ $rc -ne 0 ]
+ok "fail: missing include" row "$out" '^FAILED +coder'
+ok "fail: missing include never reaches the CLI" [ ! -e "$CALLS/MARK-miss.args" ]
+ok "fail: unknown role" row "$out" '^FAILED +ghost'
+ok "fail: empty answer" row "$out" '^FAILED +leader'
+ok "fail: CLI error" row "$out" '^FAILED +researcher'
+ok "fail: CLI error text is in the log" has "$R/researcher.answer.md.log" "boom"
+ok "fail: ollama without a model" row "$out" '^FAILED +bare'
+R=runs/r6
+mkdir -p "$R"
+printf 'MARK-slow STUB-SLEEP\n' >"$R/leader.prompt.md"
+start=$(date +%s)
+out=$(AITF_TIMEOUT=2 "$SH" run "$R" 2>&1)
+ok "timeout: reported as failed" row "$out" '^FAILED +leader'
+ok "timeout: reason in the log" has "$R/leader.answer.md.log" "timed out"
+ok "timeout: peer is killed early" [ $(($(date +%s) - start)) -lt 15 ]
+
+# 6. options
+R=runs/r7
+prompts "$R" coder
+AITF_WRITE="coder" AITF_SEARCH=0 "$SH" run "$R" >/dev/null
+ok "write: codex gets workspace-write" arg MARK-coder workspace-write
+ok "search: AITF_SEARCH=0 turns it off" no arg MARK-coder --search
+R=runs/r8
+prompts "$R" leader
+out=$(AITF_WRITE="leader" "$SH" run "$R" 2>&1)
+ok "write: refused for providers other than codex" row "$out" '^FAILED +leader'
+
+# 7. pack: anonymized bundles for cross-evaluation
+P="runs/p 1"
+mkdir -p "$P"
+echo "alpha text" >"$P/leader.answer.md"
+echo "beta text" >"$P/coder.answer.md"
+echo "gamma text" >"$P/researcher.answer.md"
+: >"$P/presenter.answer.md"
+"$SH" pack "$P" >/dev/null
+ok "pack: one label per non-empty answer" [ "$(wc -l <"$P/pack/labels.tsv" | tr -d ' ')" -eq 3 ]
+ok "pack: labels are A B C" [ "$(cut -f1 "$P/pack/labels.tsv" | sort | tr -d '\n')" = ABC ]
+ok "pack: all.md has three answers" [ "$(grep -c '^## Answer ' "$P/pack/all.md")" -eq 3 ]
+ok "pack: for-leader hides the leader's own answer" no has "$P/pack/for-leader.md" "alpha text"
+ok "pack: for-leader has the others" has "$P/pack/for-leader.md" "beta text"
+ok "pack: for-leader has the others (2)" has "$P/pack/for-leader.md" "gamma text"
+L=$(awk -F'\t' '$2=="coder"{print $1}' "$P/pack/labels.tsv")
+ok "pack: labels stay the same across bundles" [ "$(grep -A2 "^## Answer $L\$" "$P/pack/for-leader.md" | tail -1)" = "beta text" ]
+ok "pack: bundles carry no role or provider names" no grep -Eqi 'leader|coder|researcher|claude|codex|agy' "$P/pack/all.md"
+ok "pack: labels.tsv records who is who" row "$(cat "$P/pack/labels.tsv")" "^$L	coder	codex"
+"$SH" pack "$P" Evaluation >/dev/null
+ok "pack: custom title" [ "$(grep -c '^## Evaluation ' "$P/pack/all.md")" -eq 3 ]
+mkdir -p runs/empty
+"$SH" pack runs/empty >/dev/null 2>&1
+ok "pack: no answers is an error" [ $? -ne 0 ]
+
+# 8. settings and working directory follow the run directory, not the caller's current directory
+mkdir -p "$T/proj2/.aitf/rules" "$T/proj2/.aitf/run1/r1" "$T/elsewhere"
+echo "coder = claude haiku" >"$T/proj2/.aitf/roles.conf"
+echo "PROJ2-CORE" >"$T/proj2/.aitf/rules/core.md"
+printf 'MARK-far\n' >"$T/proj2/.aitf/run1/r1/coder.prompt.md"
+(cd "$T/elsewhere" && "$SH" run "$T/proj2/.aitf/run1/r1" >/dev/null)
+ok "anchor: project roles.conf found from another directory" has "$T/proj2/.aitf/run1/r1/coder.answer.md" "answer from claude"
+ok "anchor: project rules found from another directory" has "$CALLS/MARK-far.prompt" "PROJ2-CORE"
+ok "anchor: peers run in the project root" [ "$(cat "$CALLS/MARK-far.cwd")" = "$(cd "$T/proj2" && pwd -P)" ]
+(cd "$T/elsewhere" && "$SH" pack "$T/proj2/.aitf/run1/r1" >/dev/null)
+ok "anchor: pack labels use the project roles" row "$(cat "$T/proj2/.aitf/run1/r1/pack/labels.tsv")" 'coder	claude haiku'
+out=$(cd "$T/elsewhere" && "$SH" roles "$T/proj2/.aitf/run1/r1")
+ok "anchor: roles table uses the project roles" row "$out" '^coder +claude +haiku '
+out=$(cd "$T/elsewhere" && "$SH" rules coder "$T/proj2/.aitf/run1/r1")
+ok "anchor: rules command uses the project rules" row "$out" 'PROJ2-CORE'
+
+# 9. detect: which CLIs are there and logged in
+out=$("$SH" detect)
+ok "detect: found and logged in" row "$out" '^codex +found +ok'
+out=$(STUB_LOGOUT="codex ollama" "$SH" detect)
+ok "detect: not logged in, with the command to run" row "$out" '^codex +found +not logged in +run: codex login'
+ok "detect: ollama not running" row "$out" '^ollama +found +not running'
+ok "detect: the others stay ok" row "$out" '^agy +found +ok'
+out=$(PATH="/usr/bin:/bin" "$SH" detect)
+ok "detect: missing CLI" row "$out" '^agy +missing'
+
+# 10. set: the user's own settings, and the first-run notice
+H2="$T/home2"
+mkdir -p "$H2" "$T/empty"
+cd "$T/empty" || exit 1
+export HOME="$H2"
+out=$("$SH" roles)
+ok "first run: said while there are no settings" row "$out" 'first run'
+"$SH" set coder claude sonnet high >/dev/null
+out=$("$SH" roles)
+ok "set: role changed" row "$out" '^coder +claude +sonnet +high '
+ok "set: other roles keep the defaults" row "$out" '^leader +claude +opus '
+ok "set: no longer the first run" no row "$out" 'first run'
+"$SH" set coder codex - low >/dev/null
+ok "set: the line is replaced, not repeated" [ "$(grep -c '^coder' "$H2/.config/aitf/roles.conf")" = 1 ]
+out=$("$SH" roles)
+ok "set: second change applied" row "$out" '^coder +codex +- +low '
+"$SH" set skeptic claude haiku >/dev/null
+"$SH" set rules.skeptic research >/dev/null
+out=$("$SH" roles)
+ok "set: new role with rule topics" row "$out" '^skeptic +claude +haiku .*core research'
+ok "set: unknown provider refused" no "$SH" set coder gpt4
+ok "set: unknown rule topic refused" no "$SH" set rules.coder nosuchtopic
+ok "set: bad role name refused" no "$SH" set 'a b' claude
+
+# 11. ping: one bare call per distinct setting
+out=$("$SH" ping coder 2>&1)
+ok "ping: the role answers" row "$out" '^ok +coder'
+ok "ping: no rules are sent" no has "$CALLS/nomark.prompt" "(core)"
+ok "ping: web search is off" no arg nomark --search
+"$SH" set twin codex - low >/dev/null
+"$SH" set deep gdr >/dev/null
+"$SH" set bad ollama >/dev/null
+out=$("$SH" ping 2>&1)
+rc=$?
+ok "ping: every role by default" row "$out" '^ok +leader'
+ok "ping: the same setting is called once" row "$out" '^same +twin'
+ok "ping: the paid gdr is never called" row "$out" '^skipped +deep'
+ok "ping: a failure is reported" row "$out" '^FAILED +bad'
+ok "ping: the reason is shown" row "$out" 'ollama needs a model'
+ok "ping: names no log file, because it keeps none" no row "$out" 'log:'
+ok "ping: exits non-zero on a failure" [ $rc -ne 0 ]
+ok "ping: leaves no files behind" [ -z "$(ls "$T/empty")" ]
+
+# 12. a rule topic without a file stops the call
+R="$T/empty/r12"
+mkdir -p "$R"
+printf 'MARK-topic\n' >"$R/leader.prompt.md"
+printf 'rules.leader = nosuchtopic\n' >"$R/roles.conf"
+out=$("$SH" run "$R" 2>&1)
+ok "rules: unknown topic fails the call" row "$out" '^FAILED +leader'
+ok "rules: unknown topic never reaches the CLI" [ ! -e "$CALLS/MARK-topic.args" ]
+rm -rf "$R"
+
+# 13. install.sh: skill into every CLI found, then the status
+H3="$T/home3"
+mkdir -p "$H3"
+export HOME="$H3"
+out=$(bash "$(dirname "$SH")/../../../install.sh" 2>&1)
+ok "install: Claude Code skill" [ -f "$H3/.claude/skills/aitf/scripts/aitf.sh" ]
+ok "install: Claude Code commands" [ -f "$H3/.claude/commands/deep_setup.md" ]
+ok "install: model_change command" [ -f "$H3/.claude/commands/model_change.md" ]
+ok "install: Codex skill" [ -f "$H3/.codex/skills/aitf/SKILL.md" ]
+ok "install: Antigravity plugin" arg nomark install
+ok "install: shows the connections" row "$out" '^claude +found +ok'
+ok "install: points to setup" row "$out" 'deep_setup'
+
+echo "passed $pass, failed $fail"
+[ "$fail" -eq 0 ]
