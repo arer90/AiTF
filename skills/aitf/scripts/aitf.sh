@@ -19,13 +19,14 @@
 #   a line "@include <file>" is replaced by that file. Rule files are looked up in <project>/.aitf/rules/,
 #   ~/.config/aitf/rules/, then this skill's rules/.
 # <project> is the directory whose .aitf/ holds <dir> (else the current directory); peers run there.
-# Peers cannot write files (but see AITF_WRITE). claude and codex peers get no MCP tools. claude and agy peers
-#   read files below <project> only: bring anything else in with @include.
+# Peers cannot write files (but see AITF_WRITE). claude and codex peers get no MCP tools. Peers read files
+#   below <project> only (codex also the system paths that tools need): bring anything else in with @include.
 # A prompt that holds key-shaped text (an API key, a private key) is not sent.
 # Prompts and answers in <project>/.aitf/ stay out of git: run, ask and pack write a .gitignore there if it has none.
 # Env: AITF_TIMEOUT=<seconds per call>  default 1200, gdr 3600
 #      AITF_SEARCH=0                    web off for codex (search) and claude (web tools); agy keeps its web search
 #      AITF_WRITE="<role> ..."          roles allowed to edit files in the project directory (codex only)
+#      AITF_READ=all                    codex peers read outside <project> too, as roles in AITF_WRITE always do
 #      AITF_SECRETS=allow               send a prompt although it holds key-shaped text
 set -u
 
@@ -135,7 +136,7 @@ build() { # build <role> <prompt-file> <dir> -> rules, then the prompt with its 
 
 call() { # call <provider> <model> <effort> <prompt-file> <answer-file> <write: 1 or empty>
   # Runs in a background subshell; exec makes the CLI itself the process to kill on timeout.
-  local p=$1 m=$2 e=$3 in=$4 out=$5 w=$6 search=--search sandbox=read-only web=WebSearch,WebFetch
+  local p=$1 m=$2 e=$3 in=$4 out=$5 w=$6 search=--search web=WebSearch,WebFetch
   if [ "${AITF_SEARCH:-1}" = 0 ]; then search='' web=''; fi
   [ -z "$ROOT" ] || cd "$ROOT" || exit 2
   case $p in
@@ -146,8 +147,19 @@ call() { # call <provider> <model> <effort> <prompt-file> <answer-file> <write: 
         ${m:+--model "$m"} ${e:+--effort "$e"} <"$in" >"$out" 2>"$out.log" ;;
     codex)
       # No MCP tools: --ignore-user-config drops the servers in config.toml, the two --disable those of plugins and apps.
-      [ -n "$w" ] && sandbox=workspace-write
-      exec codex $search exec --skip-git-repo-check --ignore-user-config --disable plugins --disable apps -s "$sandbox" \
+      # A permission profile lets commands read the project directory and the system paths that tools need, nothing else.
+      # It hides ~/.gitconfig, and git stops when it may not open that file, so git gets an empty global config.
+      # Write mode and AITF_READ=all use Codex's older sandbox, which reads everything.
+      if [ -n "$w" ]; then
+        set -- -s workspace-write
+      elif [ "${AITF_READ:-}" = all ]; then
+        set -- -s read-only
+      else
+        export GIT_CONFIG_GLOBAL=/dev/null
+        set -- -c 'default_permissions="aitf"' \
+          -c 'permissions.aitf.filesystem={":minimal"="read",":slash_tmp"="deny",":tmpdir"="deny",":workspace_roots"={"."="read"}}'
+      fi
+      exec codex $search exec --skip-git-repo-check --ignore-user-config --disable plugins --disable apps "$@" \
         ${m:+-m "$m"} ${e:+-c "model_reasoning_effort=\"$e\""} -o "$out" - <"$in" >"$out.log" 2>&1 ;;
     agy)
       # Default mode asks before a read outside its directory, and a headless run cannot ask: the call ends empty.

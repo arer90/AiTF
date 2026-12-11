@@ -45,7 +45,7 @@ BOUNDARIES: <what not to do; sources or tools to prefer>
 OUTPUT: <sections, maximum length, language>
 ```
 
-Peers are read-only and cannot ask questions, so every prompt must stand alone. `claude` and `agy` peers read files only below the project directory (the one that holds `.aitf`), and an `agy` call that tries to read elsewhere fails with an empty answer: bring outside material in with `@include`, never as a path to read.
+Peers are read-only and cannot ask questions, so every prompt must stand alone. Peers read files only below the project directory (the one that holds `.aitf`); a `codex` peer also reads system folders (and everything in write mode), and an `agy` call that tries to read elsewhere fails with an empty answer: bring outside material in with `@include`, never as a path to read. Set `AITF_READ=all`, which lets `codex` peers read everywhere, only when the user says so.
 
 `aitf.sh` does not send a prompt that holds key-shaped text (an API key, a private key): the role is `FAILED` and the message names the line. Tell the user and take the text out. Set `AITF_SECRETS=allow` only when the user says so.
 
@@ -58,7 +58,7 @@ Answer in the user's language: the conclusion first, then where the files are, a
 | Name | Access | Runs | Notes |
 |---|---|---|---|
 | `claude` | login | `claude -p` | file tools (project directory only) and web tools; `AITF_SEARCH=0` removes the web tools |
-| `codex` | login | `codex exec -s read-only` | web search on; `AITF_SEARCH=0` turns it off. Runs without the user's `config.toml`, plugins and apps, so it has no MCP tools; a role with no model gets Codex's default model |
+| `codex` | login | `codex exec` (read-only permission profile) | web search on; `AITF_SEARCH=0` turns it off. Runs without the user's `config.toml`, plugins and apps, so it has no MCP tools; a role with no model gets Codex's default model. Its commands read the project directory and system folders only, and run only system tools and Codex's own |
 | `agy` | login | `agy --print --sandbox` | Antigravity CLI (Gemini): web search but no page fetch, no commands, no file writes |
 | `ollama` | local | `ollama run <model>` | any local model, for example `local = ollama deepseek-r1:14b` |
 | `gdr` | paid API | Gemini Deep Research through `gemini-api` | Google estimates about $1-3 per task: state the cost and get a yes every time |

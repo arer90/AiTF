@@ -172,12 +172,13 @@ aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并�
 | `AITF_TIMEOUT` | 每次调用的超时时间（秒）。默认 1200 |
 | `AITF_SEARCH=0` | 关闭网页功能：Codex 的网页搜索和 Claude 对等方的网页工具。Antigravity 的网页搜索保持开启。默认开启 |
 | `AITF_WRITE="coder"` | 让该角色直接修改项目目录中的文件。仅支持 Codex，默认只读 |
+| `AITF_READ=all` | 让 Codex 对等方也能读取项目目录之外的文件，并运行安装在系统目录之外的工具（Codex 旧的只读沙箱）。默认仅限项目目录和系统目录 |
 | `AITF_SECRETS=allow` | 即使问题中含有密钥形式的字符串也发送。默认不发送这样的问题，该角色记为失败 |
 
 | 提供方 | 接入方式 | 调用 |
 |---|---|---|
 | `claude` | 登录 | `claude -p`，仅读取和网页工具 |
-| `codex` | 登录（ChatGPT） | `codex exec -s read-only`，不加载你的 `config.toml`、插件和应用 |
+| `codex` | 登录（ChatGPT） | `codex exec`，使用只读的权限配置文件，不加载你的 `config.toml`、插件和应用 |
 | `agy` | 登录（Google） | `agy --print --sandbox`，拒绝写入文件和执行命令 |
 | `ollama` | 本地 | `ollama run <模型>` |
 | `gdr` | 付费 API | Gemini Deep Research（`gemini-api`） |
@@ -186,13 +187,13 @@ aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并�
 
 | | `claude` | `codex` | `agy` |
 |---|---|---|---|
-| 读取文件 | 仅限项目目录内 | 也能读取项目目录之外（如主目录） | 仅限项目目录内。试图读取其他位置时，该次调用会在没有答案的情况下结束 |
+| 读取文件 | 仅限项目目录内 | 仅限项目目录和工具所需的系统目录。在写入模式（`AITF_WRITE`）或设置 `AITF_READ=all` 时也能读取其外（如主目录） | 仅限项目目录内。试图读取其他位置时，该次调用会在没有答案的情况下结束 |
 | 写入文件 | 不能 | 不能。写入模式（`AITF_WRITE`）下可写入项目目录和临时目录 | 不能 |
-| 执行命令 | 不能 | 能。在 Codex 的只读沙箱内：不能写入文件，不能联网 | 不能 |
+| 执行命令 | 不能 | 能。在 Codex 的沙箱内：不能写入文件，不能联网。只能运行系统目录中的工具和 Codex 自带的工具；其他工具（如 Homebrew 安装的）只有在写入模式或 `AITF_READ=all` 下才能运行 | 不能 |
 | 网页 | 搜索和打开网页 | 搜索 | 仅搜索，不能打开网页 |
 | 你的 MCP 服务器 | 不加载 | 不加载 | 未确认 |
 
-这些限制通过各 CLI 自身的权限功能设置，并已在测试一节所列的版本上确认。如果你自己的 CLI 设置允许更大的范围（例如 Claude Code 设置中的读取许可规则），对等方也可能相应地做更多的事。Codex 对等方不读取 `~/.codex/config.toml`，因此未指定模型的 `codex` 角色会使用 Codex 的默认模型。
+这些限制通过各 CLI 自身的权限功能设置，并已在测试一节所列的版本上确认。如果你自己的 CLI 设置允许更大的范围（例如 Claude Code 设置中的读取许可规则），对等方也可能相应地做更多的事。Codex 对等方不读取 `~/.codex/config.toml`，因此未指定模型的 `codex` 角色会使用 Codex 的默认模型。 Codex 对等方的读取限制使用 Codex 的[权限配置文件](https://learn.chatgpt.com/docs/permissions)（Codex 标为测试版的功能），此时对等方内的 git 不使用你的全局 git 配置。如果在你的系统上 Codex 对等方无法启动或无法执行命令，请设置 `AITF_READ=all`。
 
 ## 测试
 
@@ -200,9 +201,9 @@ aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并�
 bash tests/test.sh
 ```
 
-用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（148 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
+用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（154 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
 
-用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28，最后一行为 1.5.29）：
+用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28，0.2.2 那一行为 1.5.29）：
 
 | 测试 | 结果 |
 |---|---|
@@ -217,10 +218,11 @@ bash tests/test.sh
 | `/deep_setup`、`/model_change` | 在新的 Claude Code 会话中按连接表 → 角色询问 → 保存 → 连接测试的顺序进行。`/model_change` 只保存指定的角色。在 Antigravity 中 `aitf setup` 显示连接表和角色表（未测试保存） |
 | 插件安装 | Claude Code 和 Codex：从本 GitHub 仓库安装，确认技能文件与仓库一致后卸载。Antigravity：用 `agy plugin install` 安装 |
 | 对等方可访问的范围（0.2.2） | 在放有标记文件的测试目录中：Claude 对等方读取了目录内的文件，读取目录外的文件（临时目录中的路径、主目录下的路径、符号链接、文件查找）被拒绝，并打开了网页。Antigravity 对等方读取了目录内的文件，试图读取目录外（相同的路径和链接）的调用在没有答案的情况下结束，创建文件的 4 次尝试（文件工具和 shell，目录内和目录外）以及 shell 命令被拒绝，网页搜索正常。Codex 对等方读取了目录内的文件和目录外的文件（临时目录、主目录），创建文件的尝试（目录内和目录外）以及从 shell 发出的网络请求被拒绝，网页搜索正常，没有列出任何 MCP 工具（仅使用 `--ignore-user-config` 时，仍留有插件和应用的 MCP 工具）。写入模式也已再次确认 |
+| Codex 对等方可读取的范围（0.2.3） | 在主目录下的测试项目中：Codex 对等方读取了项目内的文件并运行了 `git log`；项目外的文件、指向该文件的符号链接、主目录的列表、临时目录中的文件、项目外的图片（图片查看工具）均被拒绝；创建文件（shell 和补丁工具）以及从 shell 发出的网络请求也被拒绝；网络搜索可用。用 Homebrew 安装的工具在同样的限制下无法运行（不调用 AI，在 Codex 的沙箱中确认）。在写入模式下，Codex 修改了文件，也读取了项目外的文件 |
 
-表中前 7 行是在 0.2.0 早期构建上运行的，之后没有再次运行。此后的改动通过离线测试和表中其后的各行确认。在 0.2.1 中只重新运行了其中的 `install.sh`、`detect`、`ping`，在 0.2.2 中只重新运行了 `ping` 和最后一行。
+表中前 7 行是在 0.2.0 早期构建上运行的，之后没有再次运行。此后的改动通过离线测试和表中其后的各行确认。在 0.2.1 中只重新运行了其中的 `install.sh`、`detect`、`ping`，在 0.2.2 中只重新运行了 `ping` 和 0.2.2 那一行，在 0.2.3 中只重新运行了 Codex `coder` 角色的 `ping` 和 0.2.3 那一行。
 
-未能确认的：`ollama` 和 `gdr` 的真实调用，未登录状态下 `detect` 的显示（两者都只用模拟的 CLI 检查过），ChatGPT 桌面应用，在 Linux 和 Windows 上的真实 AI 调用，用韩语以外的语言发出的请求，在 Antigravity 中设置了 MCP 服务器时 Antigravity 对等方能否使用它（测试用的电脑上没有设置服务器），在其他 CLI 版本上上述限制是否相同。
+未能确认的：`ollama` 和 `gdr` 的真实调用，未登录状态下 `detect` 的显示（两者都只用模拟的 CLI 检查过），ChatGPT 桌面应用，在 Linux 和 Windows 上的真实 AI 调用，用韩语以外的语言发出的请求，在 Antigravity 中设置了 MCP 服务器时 Antigravity 对等方能否使用它（测试用的电脑上没有设置服务器），在其他 CLI 版本上上述限制是否相同，Codex 对等方的读取限制在 Linux 和 Windows 上是否有效（只在 macOS 上确认过）。
 
 ## 限制与注意事项
 

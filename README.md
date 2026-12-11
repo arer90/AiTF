@@ -172,12 +172,13 @@ aitf.sh pack <dir> [title]            anonymize the answers as A, B, C and bundl
 | `AITF_TIMEOUT` | Time limit per call, in seconds. Default 1200 |
 | `AITF_SEARCH=0` | Web off: Codex web search and the web tools of Claude peers. Antigravity's web search stays on. On by default |
 | `AITF_WRITE="coder"` | Lets that role edit files in the project folder directly. Codex only; read-only by default |
+| `AITF_READ=all` | Lets Codex peers read files outside the project folder too and run tools installed outside the system folders (Codex's older read-only sandbox). By default they are limited to the project folder and the system folders |
 | `AITF_SECRETS=allow` | Sends a prompt even though it holds key-shaped text. By default such a prompt is not sent and the role fails |
 
 | Provider | Access | Call |
 |---|---|---|
 | `claude` | Login | `claude -p`, read and web tools only |
-| `codex` | Login (ChatGPT) | `codex exec -s read-only`, without your `config.toml`, plugins and apps |
+| `codex` | Login (ChatGPT) | `codex exec` with a read-only permission profile, without your `config.toml`, plugins and apps |
 | `agy` | Login (Google) | `agy --print --sandbox`, file writes and commands denied |
 | `ollama` | Local | `ollama run <model>` |
 | `gdr` | Paid API | Gemini Deep Research (`gemini-api`) |
@@ -186,13 +187,13 @@ What a peer can do on your computer when `aitf.sh` calls it:
 
 | | `claude` | `codex` | `agy` |
 |---|---|---|---|
-| Read files | Inside the project folder only | Also outside the project folder, such as the home folder | Inside the project folder only. A read anywhere else ends the call with no answer |
+| Read files | Inside the project folder only | The project folder and the system folders that tools need. Also outside them, such as the home folder, in write mode (`AITF_WRITE`) or with `AITF_READ=all` | Inside the project folder only. A read anywhere else ends the call with no answer |
 | Write files | No | No. In write mode (`AITF_WRITE`), the project folder and temporary folders | No |
-| Run commands | No | Yes, in Codex's read-only sandbox: no file writes, no network | No |
+| Run commands | No | Yes, in Codex's sandbox: no file writes, no network. Only tools in the system folders and those that come with Codex run. Others, such as Homebrew's, run only in write mode or with `AITF_READ=all` | No |
 | Web | Search and opening pages | Search | Search only, it cannot open a page |
 | Your MCP servers | Not loaded | Not loaded | Not checked |
 
-These limits are set with each CLI's own permission features and were checked on the versions listed under Tests. If your own CLI settings allow more (for example a read rule in your Claude Code settings), a peer may be able to do that much more. Codex peers do not read `~/.codex/config.toml`, so a `codex` role with no model uses Codex's default model.
+These limits are set with each CLI's own permission features and were checked on the versions listed under Tests. If your own CLI settings allow more (for example a read rule in your Claude Code settings), a peer may be able to do that much more. Codex peers do not read `~/.codex/config.toml`, so a `codex` role with no model uses Codex's default model. The read limit of Codex peers uses Codex's [permission profiles](https://learn.chatgpt.com/docs/permissions), which Codex marks as beta, and git inside such a peer runs without your global git config. If a Codex peer does not start or cannot run commands on your system, set `AITF_READ=all`.
 
 ## Tests
 
@@ -200,9 +201,9 @@ These limits are set with each CLI's own permission features and were checked on
 bash tests/test.sh
 ```
 
-It checks `aitf.sh` and `install.sh` with stub CLIs (148 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
+It checks `aitf.sh` and `install.sh` with stub CLIs (154 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
 
-Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, and 1.5.29 for the last row):
+Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, and 1.5.29 for the 0.2.2 row):
 
 | Test | Result |
 |---|---|
@@ -217,10 +218,11 @@ Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2
 | `/deep_setup`, `/model_change` | In a new Claude Code session: connection table → role questions → save → connection test. `/model_change` saved only the roles given. In Antigravity, `aitf setup` showed the connection table and the role table (saving was not tested) |
 | Plugin install | Claude Code and Codex: installed from this GitHub repository, confirmed that the skill files matched the repository, then removed. Antigravity: installed with `agy plugin install` |
 | What peers can reach (0.2.2) | In a test folder with marker files: the Claude peer read the file inside, was refused the files outside (a path in a temporary folder, a path under the home folder, a symbolic link, a file search), and opened a web page. The Antigravity peer read the file inside; its calls that tried to read outside (the same paths and the link) ended with no answer; its 4 attempts to create a file (file tool and shell, inside and outside) and its shell commands were refused; its web search worked. The Codex peer read the file inside and the files outside (temporary folder, home folder); its attempts to create a file (inside and outside) and a network request from the shell were refused; its web search worked; it listed no MCP tool (with `--ignore-user-config` alone, MCP tools from plugins and apps were still there). Write mode was checked again |
+| What a Codex peer can read (0.2.3) | In a test project under the home folder: the Codex peer read the files inside and ran `git log`; it was refused a file outside the project, a symbolic link to that file, a listing of the home folder, a file in a temporary folder and an image outside the project (image viewer); it could not create a file (shell and patch tool) or reach the network from the shell; its web search worked. A tool installed by Homebrew did not run under the same limits (checked in Codex's sandbox, without an AI call). In write mode Codex edited a file, and read the file outside the project |
 
-The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the rows after those. For 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again; for 0.2.2, only `ping` and the last row.
+The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the rows after those. For 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again; for 0.2.2, only `ping` and the 0.2.2 row; for 0.2.3, only `ping` of the Codex `coder` role and the 0.2.3 row.
 
-Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, requests in languages other than Korean, whether an Antigravity peer can use MCP servers set up in Antigravity (none was set up on the test computer), whether the limits above hold on other CLI versions.
+Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, requests in languages other than Korean, whether an Antigravity peer can use MCP servers set up in Antigravity (none was set up on the test computer), whether the limits above hold on other CLI versions, whether the read limit of Codex peers works on Linux and Windows (it was checked on macOS only).
 
 ## Limitations and cautions
 

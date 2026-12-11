@@ -30,6 +30,7 @@ mark=${mark:-nomark}
 printf '%s\n' "$@" >"$CALLS/$mark.args"
 printf '%s\n' "$prompt" >"$CALLS/$mark.prompt"
 pwd -P >"$CALLS/$mark.cwd"
+printf 'GIT_CONFIG_GLOBAL=%s\n' "${GIT_CONFIG_GLOBAL-}" >"$CALLS/$mark.env"
 case $prompt in *STUB-SLEEP*) exec sleep 20 ;; esac
 case $prompt in *STUB-FAIL*) echo "boom" >&2; exit 3 ;; esac
 case $prompt in *STUB-EMPTY*) exit 0 ;; esac
@@ -40,7 +41,7 @@ chmod +x "$T/bin/claude"
 for n in codex agy ollama gemini-api; do cp "$T/bin/claude" "$T/bin/$n"; done
 
 export PATH="$T/bin:$PATH" HOME="$T/home" CALLS="$T/calls"
-unset XDG_CONFIG_HOME AITF_WRITE AITF_SEARCH AITF_TIMEOUT AITF_SECRETS CLAUDE_CONFIG_DIR CODEX_HOME
+unset XDG_CONFIG_HOME AITF_WRITE AITF_READ AITF_SEARCH AITF_TIMEOUT AITF_SECRETS CLAUDE_CONFIG_DIR CODEX_HOME GIT_CONFIG_GLOBAL
 cd "$T/proj" || exit 1
 
 pass=0
@@ -83,7 +84,10 @@ ok "claude: --model opus" arg MARK-leader opus
 ok "codex: -m gpt-6.2-astra" arg MARK-coder gpt-6.2-astra
 ok "codex: no effort override for coder" no grep -q model_reasoning_effort "$CALLS/MARK-coder.args"
 ok "codex: presenter effort medium" arg MARK-presenter 'model_reasoning_effort="medium"'
-ok "codex: read-only by default" arg MARK-coder read-only
+ok "codex: a permission profile is selected" arg MARK-coder 'default_permissions="aitf"'
+ok "codex: the profile lets commands read the project directory and system paths only, and write nothing" arg MARK-coder 'permissions.aitf.filesystem={":minimal"="read",":slash_tmp"="deny",":tmpdir"="deny",":workspace_roots"={"."="read"}}'
+ok "codex: the older sandbox flag is not passed along with the profile" no arg MARK-coder -s
+ok "codex: git gets an empty global config, because the profile hides ~/.gitconfig" has "$CALLS/MARK-coder.env" "GIT_CONFIG_GLOBAL=/dev/null"
 ok "codex: web search on by default" arg MARK-coder --search
 ok "codex: prompt comes from stdin" arg MARK-coder -
 ok "agy: --model gemini-4-neon-high" arg MARK-researcher gemini-4-neon-high
@@ -190,9 +194,15 @@ prompts "$R" coder
 printf 'MARK-noweb\n' >"$R/claude.prompt.md"
 AITF_WRITE="coder" AITF_SEARCH=0 "$SH" run "$R" >/dev/null
 ok "write: codex gets workspace-write" arg MARK-coder workspace-write
+ok "write: the older sandbox is used, without the profile" no arg MARK-coder 'default_permissions="aitf"'
 ok "search: AITF_SEARCH=0 turns it off" no arg MARK-coder --search
 ok "search: AITF_SEARCH=0 leaves claude the file tools only" arg MARK-noweb 'Read,Grep,Glob'
 ok "search: AITF_SEARCH=0 pre-approves nothing for claude" no arg MARK-noweb --allowedTools
+R=runs/r9
+prompts "$R" coder
+AITF_READ=all "$SH" run "$R" >/dev/null
+ok "read: AITF_READ=all gives codex its older read-only sandbox" arg MARK-coder read-only
+ok "read: AITF_READ=all drops the profile" no arg MARK-coder 'default_permissions="aitf"'
 R=runs/r8
 prompts "$R" leader
 out=$(AITF_WRITE="leader" "$SH" run "$R" 2>&1)

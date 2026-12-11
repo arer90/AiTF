@@ -172,12 +172,13 @@ aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶�
 | `AITF_TIMEOUT` | 호출당 제한 시간(초). 기본 1200 |
 | `AITF_SEARCH=0` | 웹 끄기: Codex의 웹 검색과 Claude 피어의 웹 도구. Antigravity의 웹 검색은 그대로 켜져 있음. 기본은 켜짐 |
 | `AITF_WRITE="coder"` | 그 역할이 프로젝트 폴더의 파일을 직접 고치게 함. Codex만 지원, 기본은 읽기 전용 |
+| `AITF_READ=all` | Codex 피어가 프로젝트 폴더 밖의 파일도 읽고 시스템 폴더 밖에 설치된 도구도 실행하게 함(Codex의 예전 읽기 전용 샌드박스). 기본은 프로젝트 폴더와 시스템 폴더까지만 |
 | `AITF_SECRETS=allow` | 키 모양 문자열이 든 질문도 보냄. 기본은 그런 질문을 보내지 않고 그 역할을 실패로 처리 |
 
 | 제공자 | 접근 | 호출 |
 |---|---|---|
 | `claude` | 로그인 | `claude -p`, 읽기·웹 도구만 |
-| `codex` | 로그인 (ChatGPT) | `codex exec -s read-only`, 내 `config.toml`·플러그인·앱 없이 |
+| `codex` | 로그인 (ChatGPT) | `codex exec`, 읽기 전용 권한 프로필, 내 `config.toml`·플러그인·앱 없이 |
 | `agy` | 로그인 (Google) | `agy --print --sandbox`, 파일 쓰기와 명령 실행 거부 |
 | `ollama` | 로컬 | `ollama run <모델>` |
 | `gdr` | 유료 API | Gemini Deep Research (`gemini-api`) |
@@ -186,13 +187,13 @@ aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶�
 
 | | `claude` | `codex` | `agy` |
 |---|---|---|---|
-| 파일 읽기 | 프로젝트 폴더 안만 | 프로젝트 폴더 밖도 읽음(홈 폴더 등) | 프로젝트 폴더 안만. 그 밖을 읽으려 하면 그 호출은 답 없이 끝남 |
+| 파일 읽기 | 프로젝트 폴더 안만 | 프로젝트 폴더와 도구에 필요한 시스템 폴더만. 쓰기 모드(`AITF_WRITE`)나 `AITF_READ=all`에서는 그 밖도 읽음(홈 폴더 등) | 프로젝트 폴더 안만. 그 밖을 읽으려 하면 그 호출은 답 없이 끝남 |
 | 파일 쓰기 | 못 함 | 못 함. 쓰기 모드(`AITF_WRITE`)에서는 프로젝트 폴더와 임시 폴더 | 못 함 |
-| 명령 실행 | 못 함 | 실행함. Codex의 읽기 전용 샌드박스 안에서: 파일 쓰기와 네트워크 불가 | 못 함 |
+| 명령 실행 | 못 함 | 실행함. Codex의 샌드박스 안에서: 파일 쓰기와 네트워크 불가. 시스템 폴더의 도구와 Codex에 딸린 도구만 실행됨. 그 밖의 도구(Homebrew 등)는 쓰기 모드나 `AITF_READ=all`에서만 실행됨 | 못 함 |
 | 웹 | 검색과 페이지 열기 | 검색 | 검색만, 페이지는 열지 못함 |
 | 내 MCP 서버 | 불러오지 않음 | 불러오지 않음 | 확인하지 못함 |
 
-이 제한은 각 CLI의 권한 기능으로 걸었고, 시험 항목에 적은 버전에서 확인했습니다. 내 CLI 설정이 더 넓게 허용하면(예: Claude Code 설정의 읽기 허용 규칙) 피어도 그만큼 더 할 수 있습니다. Codex 피어는 `~/.codex/config.toml`을 읽지 않으므로, 모델을 적지 않은 `codex` 역할은 Codex의 기본 모델을 씁니다.
+이 제한은 각 CLI의 권한 기능으로 걸었고, 시험 항목에 적은 버전에서 확인했습니다. 내 CLI 설정이 더 넓게 허용하면(예: Claude Code 설정의 읽기 허용 규칙) 피어도 그만큼 더 할 수 있습니다. Codex 피어는 `~/.codex/config.toml`을 읽지 않으므로, 모델을 적지 않은 `codex` 역할은 Codex의 기본 모델을 씁니다. Codex 피어의 읽기 제한은 Codex의 [권한 프로필](https://learn.chatgpt.com/docs/permissions)(Codex가 베타로 표시한 기능)을 쓰며, 이때 피어 안의 git은 내 전역 git 설정 없이 동작합니다. 내 시스템에서 Codex 피어가 시작되지 않거나 명령을 실행하지 못하면 `AITF_READ=all`로 설정하세요.
 
 ## 시험
 
@@ -200,9 +201,9 @@ aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶�
 bash tests/test.sh
 ```
 
-가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(148개 항목, AI를 호출하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
+가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(154개 항목, AI를 호출하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
 
-실제 CLI로 확인한 것 (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, 마지막 줄은 1.5.29):
+실제 CLI로 확인한 것 (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, 0.2.2 줄은 1.5.29):
 
 | 시험 | 결과 |
 |---|---|
@@ -217,10 +218,11 @@ bash tests/test.sh
 | `/deep_setup`, `/model_change` | 새 Claude Code 세션에서 연결 표 → 역할 질문 → 저장 → 연결 시험 순으로 진행. `/model_change`는 지정한 역할만 저장. Antigravity에서는 `aitf setup`이 연결 표와 역할표를 표시(저장은 시험하지 않음) |
 | 플러그인 설치 | Claude Code와 Codex: 이 GitHub 저장소에서 설치해 스킬 파일이 저장소와 같은지 확인한 뒤 제거. Antigravity: `agy plugin install`로 설치 |
 | 피어가 닿는 범위 (0.2.2) | 표식 파일을 둔 시험 폴더에서: Claude 피어는 폴더 안 파일을 읽었고, 폴더 밖 파일(임시 폴더 경로, 홈 폴더 아래 경로, 심볼릭 링크, 파일 찾기)은 거부당했으며, 웹 페이지를 열었음. Antigravity 피어는 폴더 안 파일을 읽었고, 폴더 밖(같은 경로와 링크)을 읽으려 한 호출은 답 없이 끝났으며, 파일 만들기 시도 4가지(파일 도구와 셸, 폴더 안과 밖)와 셸 명령은 거부당했고, 웹 검색은 동작. Codex 피어는 폴더 안 파일과 폴더 밖 파일(임시 폴더, 홈 폴더)을 읽었고, 파일 만들기 시도(폴더 안과 밖)와 셸에서의 네트워크 요청은 거부당했으며, 웹 검색은 동작했고, MCP 도구는 하나도 나열하지 않았음(`--ignore-user-config`만 썼을 때는 플러그인과 앱의 MCP 도구가 남아 있었음). 쓰기 모드도 다시 확인 |
+| Codex 피어가 읽는 범위 (0.2.3) | 홈 폴더 아래에 둔 시험 프로젝트에서: Codex 피어는 프로젝트 안 파일을 읽고 `git log`를 실행했으며, 프로젝트 밖 파일, 그 파일을 가리키는 심볼릭 링크, 홈 폴더 목록, 임시 폴더의 파일, 프로젝트 밖 이미지(이미지 보기 도구)는 거부당했고, 파일 만들기(셸과 패치 도구)와 셸에서의 네트워크 요청도 거부당했으며, 웹 검색은 동작. Homebrew로 설치한 도구는 같은 제한에서 실행되지 않았음(AI 호출 없이 Codex 샌드박스로 확인). 쓰기 모드에서는 Codex가 파일을 고쳤고 프로젝트 밖 파일도 읽었음 |
 
-표의 처음 7줄은 0.2.0 초기 빌드에서 실행했고 그 뒤로 다시 실행하지 않았습니다. 이후 변경은 오프라인 테스트와 표의 그다음 줄들로 확인했습니다. 0.2.1에서는 그중 `install.sh`, `detect`, `ping`만, 0.2.2에서는 `ping`과 마지막 줄만 다시 실행했습니다.
+표의 처음 7줄은 0.2.0 초기 빌드에서 실행했고 그 뒤로 다시 실행하지 않았습니다. 이후 변경은 오프라인 테스트와 표의 그다음 줄들로 확인했습니다. 0.2.1에서는 그중 `install.sh`, `detect`, `ping`만, 0.2.2에서는 `ping`과 0.2.2 줄만, 0.2.3에서는 Codex `coder` 역할의 `ping`과 0.2.3 줄만 다시 실행했습니다.
 
-확인하지 못한 것: `ollama`와 `gdr`의 실제 호출, 로그아웃 상태에서 `detect`가 내는 표시(둘 다 가짜 CLI로만 검사), ChatGPT 데스크톱 앱, Linux와 Windows에서의 실제 AI 호출, 한국어가 아닌 언어로 한 요청, Antigravity에 MCP 서버를 설정했을 때 Antigravity 피어가 그것을 쓸 수 있는지(시험한 컴퓨터에는 설정된 서버가 없었음), 다른 CLI 버전에서도 위 제한이 같은지.
+확인하지 못한 것: `ollama`와 `gdr`의 실제 호출, 로그아웃 상태에서 `detect`가 내는 표시(둘 다 가짜 CLI로만 검사), ChatGPT 데스크톱 앱, Linux와 Windows에서의 실제 AI 호출, 한국어가 아닌 언어로 한 요청, Antigravity에 MCP 서버를 설정했을 때 Antigravity 피어가 그것을 쓸 수 있는지(시험한 컴퓨터에는 설정된 서버가 없었음), 다른 CLI 버전에서도 위 제한이 같은지, Linux와 Windows에서 Codex 피어의 읽기 제한이 동작하는지(macOS에서만 확인).
 
 ## 한계와 주의
 
