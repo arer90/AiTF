@@ -520,8 +520,9 @@ ok "figbrief: without Python and matplotlib, the Mermaid line" [ "$(AITF_PYTHON=
 ok "figbrief: one card per part, with its facts" has "$FB/brief.md" "One card per part"
 ok "figbrief: a figure shows only what the text states" has "$FB/brief.md" "A figure shows only what the text states"
 ok "figbrief: a verdict mark keeps its word" has "$FB/brief.md" "verdict mark"
-ok "figbrief: each step card gets an icon (an English noun, two words joined with -), on its own line and not as a card option" sh -c 'grep -qF "Give each step card an icon" "$1" && grep -qF "plain English noun" "$1" && grep -qF "icon=microphone" "$1" && grep -qF "icon=heart-monitor" "$1" && ! grep -q "Options:.*icon=" "$1"' _ "$FB/brief.md"
+ok "figbrief: each step card gets an icon (an English noun from the step itself, two words joined with -), on its own line and not as a card option" sh -c 'grep -qF "Give each step card an icon" "$1" && grep -qF "plain English noun" "$1" && grep -qF "icon=microphone" "$1" && grep -qF "icon=intent" "$1" && grep -qF "icon=reply" "$1" && grep -qF "icon=heart-monitor" "$1" && ! grep -q "Options:.*icon=" "$1"' _ "$FB/brief.md"
 ok "figbrief: the steps of a process go in one row" has "$FB/brief.md" "Steps of a process go in one row"
+ok "figbrief: one arrow per line, the characters of an id, the words an id cannot be, and how to write a dollar sign" sh -c 'grep -qF "Arrows, one per line" "$1" && grep -qF "letters, digits and _ only" "$1" && grep -qF "not end, panel, legend or width" "$1" && grep -qF -- "$2" "$1"' _ "$FB/brief.md" 'write a dollar sign as \$'
 ok "icons: only Material Symbols and Health Icons, each with its license file" sh -c '[ -s "$1/LICENSE-material-symbols.txt" ] && [ -s "$1/LICENSE-healthicons.txt" ] && [ "$(grep -oE "\"from\":\"[a-z-]+:" "$1/icons.json" | sort -u | tr -d "\n")" = "\"from\":\"healthicons:\"from\":\"material-symbols:" ]' _ "$FB"
 ok "detect: says when journal figures cannot be drawn, and how to get them" row "$(AITF_PYTHON=/nonexistent "$SH" detect)" '^figures +Mermaid only.*pip install matplotlib'
 mkdir -p docs
@@ -557,7 +558,7 @@ ok "render: needs a document" no "$SH" render
 FIGPY=
 for p in python3 python; do "$p" -c 'import matplotlib' >/dev/null 2>&1 && { FIGPY=$p; break; }; done
 if [ -z "$FIGPY" ]; then
-  echo "skipped 37 tests of render: no Python 3 with matplotlib on this machine"
+  echo "skipped 41 tests of render: no Python 3 with matplotlib on this machine"
 else
   ok "figbrief: with matplotlib, the aitf-fig instructions" [ "$("$SH" figbrief 2>/dev/null)" = "$(cat "$FB/brief.md")" ]
   out=$("$SH" render docs/a.md)
@@ -587,11 +588,23 @@ EOF
   ok "render: a block with errors: exit 1" [ $rc -eq 1 ]
   ok "render: an unknown color, with its line" row "$out" '^FAILED +figure 1 +line 4: unknown color "pink"'
   ok "render: an unknown kind of part" row "$out" '^FAILED +figure 1 +line 5: unknown part kind "blob"'
-  ok "render: math with one \$" row "$out" '^FAILED +figure 1 +line 6: odd number of \$'
+  ok "render: math with one \$, and the message says how to write a dollar sign" row "$out" '^FAILED +figure 1 +line 6: odd number of \$ in "\$x": put math between two \$, or write a dollar sign as \\\$'
   ok "render: a grid id that is no part" row "$out" '^FAILED +figure 1 +line 2: the grid names "ghost", which is no part'
   ok "render: a part that is in no grid" row "$out" '^FAILED +figure 1 +line 6: part "c" is not in a grid'
   ok "render: an arrow to a part that does not exist" row "$out" '^FAILED +figure 1 +line 7: the arrow names "nobody", which is no part'
   ok "render: nothing is drawn for a block with errors" [ ! -e docs/figures/b-1.pdf ]
+  cat >docs/l.md <<'EOF'
+```aitf-fig
+grid
+  a
+end
+a: box grey "\$5 per run"
+```
+EOF
+  out=$("$SH" render docs/l.md)
+  ok "render: a dollar sign written as \\\$ is drawn as text, not read as math" sh -c 'printf "%s\n" "$1" | grep -q "^ok " && grep -qF -- "$3" "$2"' _ "$out" docs/figures/l-1.svg '>$5 per run<'
+  printf '```aitf-fig\ngrid\n  a\nend\na: box grey "월 구독료 \\$5"\n```\n' >docs/n.md
+  ok "render: a Korean label with \\\$ is not handed to the math reader" sh -c '! "$1" render "$2" 2>&1 >/dev/null | grep -q "does not have a glyph"' _ "$SH" docs/n.md
   cat >docs/c.md <<'EOF'
 ```aitf-fig
 width 40
@@ -687,6 +700,11 @@ for k, v in d["icons"].items():
         if not (x - 0.5 <= e.x0 < e.x1 <= x + w + 0.5 and y - 0.5 <= e.y0 < e.y1 <= y + h + 0.5):
             bad.append(k)
 sys.exit(1 if bad or len(d["icons"]) != 300 else 0)'
+  ok "render: a label with \\\$ is measured as plain text, the way it is drawn" py '
+from matplotlib import rcParams, font_manager
+have = {x.name for x in font_manager.fontManager.ttflist}
+rcParams.update({"font.family": [x for x in f.FONTS if x in have] or ["DejaVu Sans"], "mathtext.fontset": "stixsans"})
+sys.exit(0 if all(f.measure(s + r" \$5", 6)[0] > f.measure(s + " 5", 6)[0] for s in ("월 구독료", "料金", "cost")) else 1)'
   ok "icons: an arc is drawn on the side its flags say" py '
 import numpy as np
 v = np.concatenate(f.path_of("M0 0 A10 10 0 0 1 20 0").to_polygons(closed_only=False))
@@ -739,6 +757,8 @@ EOF
   ok "render: an icon name that is not there is named, with the close names" row "$("$SH" render docs/i.md)" '^check +figure 1 +line 4: no icon "microphon"; close: microphone'
   printf '```aitf-fig\ngrid\n  a\nend\na: card blue "Input" icon=마이크\n```\n' >docs/k.md
   ok "render: an icon name in another language asks for an English noun" row "$("$SH" render docs/k.md)" '^check +figure 1 +line 4: no icon "마이크": write a plain English noun'
+  grep -o 'icon=[a-z-]*' "$FB/brief.md" | sed 's/^icon=//' | sort -u | awk 'BEGIN { print "```aitf-fig"; print "grid" } { n[NR] = $0; print "  c" NR } END { print "end"; for (i = 1; i <= NR; i++) printf "c%d: card blue \"%s\" icon=%s\n", i, n[i], n[i]; print "```" }' >docs/m.md
+  ok "render: every icon the brief names as an example is found" sh -c 'printf "%s\n" "$1" | grep -q "^ok " && ! printf "%s\n" "$1" | grep -q "^check " && [ "$(grep -c "icon=" "$2")" -ge 4 ]' _ "$("$SH" render docs/m.md)" docs/m.md
   printf '```aitf-fig\ngrid\n  a  b\nend\na: circle navy "x" icon=microphone\nb: card blue "B" glyph=tree icon=microphone\n```\n' >docs/j.md
   out=$("$SH" render docs/j.md)
   ok "render: an icon on a circle is refused" row "$out" '^FAILED +figure 1 +line 4: unknown option "icon" for a circle'

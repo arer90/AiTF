@@ -243,8 +243,8 @@ def text_errors(s):
     """Why s cannot be drawn: a character that no font has, math with one $, or math that cannot be read."""
     errs = [f'"{c}" cannot be drawn: write a word instead' for c in s if ord(c) > 0xFFFF][:1]
     if len(re.findall(r'(?<!\\)\$', s)) % 2:
-        errs.append(f'odd number of $ in "{s}": put math between two $')
-    elif '$' in s:
+        errs.append(f'odd number of $ in "{s}": put math between two $, or write a dollar sign as \\$')
+    elif re.search(r'(?<!\\)\$', s):
         try:
             MATH.parse(s)
         except ValueError as e:
@@ -471,7 +471,8 @@ def measure(s, size, bold=False):
     if not s:
         return 0.0, 0.0
     prop = font_manager.FontProperties(family=rcParams['font.family'], size=size, weight='bold' if bold else 'normal')
-    w, h, d = TTP.get_text_width_height_descent(s, prop, ismath='$' in s)
+    math = bool(re.search(r'(?<!\\)\$', s))  # as matplotlib decides: a \$ alone is drawn as plain text
+    w, h, d = TTP.get_text_width_height_descent(s if math else s.replace('\\$', '$'), prop, ismath=math)
     return w, h + d
 
 
