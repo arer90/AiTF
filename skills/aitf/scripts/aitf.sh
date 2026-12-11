@@ -22,6 +22,8 @@
 # Peers cannot write files (but see AITF_WRITE). claude and codex peers get no MCP tools. Peers read files
 #   below <project> only (codex also the system paths that tools need): bring anything else in with @include.
 # A prompt that holds key-shaped text (an API key, a private key) is not sent.
+# run prints one line per role: ok or FAILED, the provider, model and effort, and the bytes sent and received. The reason
+#   shown for a failure is the last line of the CLI's log that names an error, a limit, a denial or a timeout.
 # Prompts and answers in <project>/.aitf/ stay out of git: run, ask and pack write a .gitignore there if it has none.
 # pack gives a role the same label in every round directory of a run, and writes "./" where an answer has the
 #   absolute path of <project>; the answer files stay as they are.
@@ -64,6 +66,17 @@ private() { # keep prompts and answers out of git: give the project's .aitf a .g
 }
 
 abspath() { printf '%s/%s' "$(cd "$(dirname "$1")" && pwd -P)" "$(basename "$1")"; }
+
+bytes() { # bytes <file> -> its size in bytes, 0 when it is not there
+  if [ -f "$1" ]; then wc -c <"$1" | tr -d ' '; else echo 0; fi
+}
+
+reason() { # reason <log> -> the last line that names an error, a limit, a denial or a timeout; else the last line
+  local l
+  l=$(grep -iE 'error|limit|denied|timed out' "$1" 2>/dev/null | tail -n 1)
+  [ -n "$l" ] || l=$(tail -n 1 "$1" 2>/dev/null)
+  printf '%s' "$l"
+}
 
 usage() { awk 'NR > 1 && /^#/ { print substr($0, 3); next } NR > 1 { exit }' "$0"; }
 
@@ -217,11 +230,11 @@ ask() { # ask <role> <prompt-file> <answer-file>
   rc=$?
   if [ $rc -eq 0 ] && [ ! -s "$out" ]; then
     rc=1
-    sent=$(tail -n 1 "$out.log" 2>/dev/null)
+    sent=$(reason "$out.log")
     echo "empty answer${sent:+: $sent}" >>"$out.log"
   fi
   if [ $rc -ne 0 ]; then
-    sent=$(tail -n 1 "$out.log" 2>/dev/null | cut -c1-200)
+    sent=$(reason "$out.log" | cut -c1-200)
     [ -n "$NORULES" ] || sent="$sent [log: $out.log]" # ping deletes its files, so it names no log
     echo "FAILED $role ($p, exit $rc): $sent" >&2
   fi
@@ -229,7 +242,7 @@ ask() { # ask <role> <prompt-file> <answer-file>
 }
 
 run() { # run <dir>
-  local d=$1 f role code msg rc=0 found=0
+  local d=$1 f role code msg size rc=0 found=0
   anchor "$d"
   private
   for f in "$d"/*.prompt.md; do
@@ -247,10 +260,11 @@ run() { # run <dir>
   for f in "$d"/*.prompt.md; do
     role=$(basename "$f" .prompt.md)
     { read -r code; read -r msg; } <"$d/$role.status"
+    size="sent $(bytes "$d/$role.sent.md") B, answer $(bytes "$d/$role.answer.md") B"
     if [ "$code" = 0 ]; then
-      echo "ok      $role  ($(spec_of "$role" "$d"))"
+      echo "ok      $role  ($(spec_of "$role" "$d"))  $size"
     else
-      echo "FAILED  $role  ${msg#FAILED $role}"
+      echo "FAILED  $role  ${msg#FAILED $role}  $size"
       rc=1
     fi
   done

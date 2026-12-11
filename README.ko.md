@@ -119,7 +119,7 @@ AFFIRM과 REJECT에는 `[MEASURED]`나 `[INFERRED]`가 함께 붙습니다. 판�
 
 - **`aitf.sh`와 각 CLI의 권한 설정이 강제하는 것**: 호출당 시간 제한(`AITF_TIMEOUT`), 웹 끄기(`AITF_SEARCH=0`), 피어는 파일을 쓰지 못하고 프로젝트 폴더만 읽음(스크립트 절의 표), `claude`·`codex` 피어에 MCP 도구 없음, 키 모양 문자열이 든 프롬프트는 보내지 않음, 파일 수정은 `AITF_WRITE`를 줄 때만.
 - **지시일 뿐이라 모델이 어길 수 있는 것**: 짧은 답(core A.0, A.2), 프롬프트의 OUTPUT 줄에 적는 최대 길이, 라운드 수 제한(판정 모드의 추가 라운드 1회, 작업 모드의 수정 라운드 2회), `quick`, 표시와 색 점, 칭찬 금지(A.10).
-- **없는 것**: 프롬프트와 답을 자동으로 줄이거나 요약하는 기능, 바이트·토큰 상한. 답은 통째로 넘깁니다. 스킬은 호스트에게 답을 프롬프트에 다시 쓰거나 요약해 넣지 말라고 지시합니다.
+- **없는 것**: 프롬프트와 답을 자동으로 줄이거나 요약하는 기능, 바이트·토큰 상한. 답은 통째로 넘깁니다. 스킬은 호스트에게 답을 프롬프트에 다시 쓰거나 요약해 넣지 말라고 지시합니다. `aitf.sh run`은 역할별로 보낸 바이트와 받은 바이트를 보여 주고, 토큰은 세지 않습니다.
 
 ### 보완한 규칙과 출처
 
@@ -171,7 +171,7 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 | Codex CLI | `~/.codex/skills/aitf`에 복사 | `codex plugin marketplace add arer90/AiTF` 다음 `codex plugin add aitf@aitf` |
 | Antigravity CLI (`agy`) | 플러그인으로만 설치됩니다 | `agy plugin install <받은 폴더>` |
 
-- 한 호스트에는 스킬과 플러그인 중 하나만 설치하세요. 둘 다 있으면 같은 스킬이 두 번 보입니다.
+- 한 호스트에는 스킬과 플러그인 중 하나만 설치하세요. 둘 다 있으면 같은 스킬이 두 번 보입니다. `install.sh`는 Codex에 aitf 플러그인이 있으면 스킬을 복사하지 않습니다. 전에 복사해 둔 것은 직접 지울 때까지 남습니다.
 - ChatGPT 데스크톱 앱의 Codex는 같은 `~/.codex`를 쓰므로 동작할 것으로 보이지만 시험하지 않았습니다.
 - ChatGPT, Claude, Gemini의 **채팅 앱(웹, 모바일)** 에서는 쓸 수 없습니다. 이 스킬은 내 컴퓨터의 CLI와 그 로그인을 쓰는데, 채팅 앱은 내 컴퓨터에서 명령을 실행하지 못합니다.
 - 호스트가 샌드박스 안에서 명령을 실행한다면 `aitf.sh run`은 샌드박스 밖에서 실행하도록 승인해야 합니다. 피어가 네트워크와 각자의 로그인 정보를 써야 하기 때문입니다.
@@ -199,6 +199,8 @@ aitf.sh ask <역할> <질문 파일> <답 파일>  한 번 호출
 aitf.sh run <폴더>                     폴더의 <역할>.prompt.md를 동시에 호출
 aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶음
 ```
+
+`run`은 역할마다 한 줄을 냅니다: `ok` 또는 `FAILED`, 제공자·모델·effort, 보낸 바이트와 받은 바이트. 실패하면 CLI 로그에서 error, limit, denied, timed out이 들어 있는 마지막 줄(없으면 마지막 줄)과 로그 경로를 보여 줍니다.
 
 | 환경 변수 | 뜻 |
 |---|---|
@@ -234,7 +236,7 @@ aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶�
 bash tests/test.sh
 ```
 
-가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(185개 항목, AI를 호출하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
+가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(195개 항목, AI를 호출하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
 
 실제 CLI로 확인한 것 (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, 0.2.2 줄부터는 1.5.29):
 

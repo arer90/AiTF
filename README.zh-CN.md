@@ -119,7 +119,7 @@ AFFIRM 和 REJECT 要附上 `[MEASURED]` 或 `[INFERRED]`。裁决书中的主�
 
 - **由 `aitf.sh` 和各 CLI 的权限设置强制执行**：每次调用的时间限制（`AITF_TIMEOUT`）、关闭网页（`AITF_SEARCH=0`）、对等方不能写文件且只能读取项目文件夹（见“脚本”一节的表）、`claude` 和 `codex` 对等方没有 MCP 工具、含有密钥形式字符串的提示词不会发送、只有指定 `AITF_WRITE` 时才能修改文件。
 - **仅为指令，模型可能不遵守**：简短的回答（core A.0、A.2）、提示词 OUTPUT 行中写明的最大长度、轮数限制（裁决模式的 1 次追加轮、任务模式的 2 次修正轮）、`quick`、标记和色点、禁止称赞（A.10）。
-- **没有的功能**：自动缩短或摘要提示词和回答，字节数或 token 数上限。回答原样传递：技能要求宿主不得把回答重新抄写或摘要后放进提示词。
+- **没有的功能**：自动缩短或摘要提示词和回答，字节数或 token 数上限。回答原样传递：技能要求宿主不得把回答重新抄写或摘要后放进提示词。 `aitf.sh run` 会按角色显示发送和接收的字节数，不统计 token 数。
 
 ### 补充的规则及来源
 
@@ -171,7 +171,7 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 | Codex CLI | 复制到 `~/.codex/skills/aitf` | `codex plugin marketplace add arer90/AiTF`，然后 `codex plugin add aitf@aitf` |
 | Antigravity CLI（`agy`） | 只能以插件形式安装 | `agy plugin install <下载的目录>` |
 
-- 同一个宿主上只安装技能或插件中的一种。两者都装时同一技能会出现两次。
+- 同一个宿主上只安装技能或插件中的一种。两者都装时同一技能会出现两次。`install.sh` 发现 Codex 中已有 aitf 插件时，不会再复制技能；以前复制的那份会保留到你自己删除为止。
 - ChatGPT 桌面应用中的 Codex 使用同一个 `~/.codex`，因此应该可以工作，但未经测试。
 - 无法在 ChatGPT、Claude、Gemini 的**聊天应用（网页、移动端）** 中使用。本技能使用本机的 CLI 及其登录，而聊天应用无法在本机上执行命令。
 - 如果宿主在沙箱中执行命令，需要批准 `aitf.sh run` 在沙箱外执行，因为对等方需要使用网络和各自的登录信息。
@@ -199,6 +199,8 @@ aitf.sh ask <角色> <问题文件> <答案文件>  调用一次
 aitf.sh run <目录>                     同时调用目录中的 <角色>.prompt.md
 aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并打包
 ```
+
+`run` 为每个角色输出一行：`ok` 或 `FAILED`、提供方、模型和 effort，以及发送和接收的字节数。失败时显示 CLI 日志中最后一条含有 error、limit、denied 或 timed out 的行（没有则显示最后一行）以及日志路径。
 
 | 环境变量 | 含义 |
 |---|---|
@@ -234,7 +236,7 @@ aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并�
 bash tests/test.sh
 ```
 
-用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（185 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
+用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（195 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
 
 用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28，从 0.2.2 那一行起为 1.5.29）：
 

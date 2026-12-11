@@ -119,7 +119,7 @@ AFFIRM and REJECT come with `[MEASURED]` or `[INFERRED]`. In a verdict the claim
 
 - **Enforced by `aitf.sh` and the CLIs' permission settings**: the time limit per call (`AITF_TIMEOUT`), web off (`AITF_SEARCH=0`), peers that cannot write files and read only the project folder (table under Script), no MCP tools for `claude` and `codex` peers, a prompt with key-shaped text is not sent, file edits only with `AITF_WRITE`.
 - **Instructions only, which a model can ignore**: short answers (core A.0, A.2), the maximum length that a prompt names in its OUTPUT line, the limit on rounds (one extra round in judge mode, two fix rounds in task mode), `quick`, the marks and color dots, no praise (A.10).
-- **Not there**: automatic shortening or summarizing of prompts and answers, and a cap on bytes or tokens. Answers are passed on whole: the skill tells the host never to retype or summarize an answer into a prompt.
+- **Not there**: automatic shortening or summarizing of prompts and answers, and a cap on bytes or tokens. Answers are passed on whole: the skill tells the host never to retype or summarize an answer into a prompt. `aitf.sh run` prints the bytes sent and received per role; it does not count tokens.
 
 ### Added rules and their sources
 
@@ -171,7 +171,7 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 | Codex CLI | Copies to `~/.codex/skills/aitf` | `codex plugin marketplace add arer90/AiTF`, then `codex plugin add aitf@aitf` |
 | Antigravity CLI (`agy`) | Installed as a plugin only | `agy plugin install <downloaded folder>` |
 
-- On any one host, install either the skill or the plugin, not both. With both, the same skill shows up twice.
+- On any one host, install either the skill or the plugin, not both. With both, the same skill shows up twice. When `install.sh` finds the aitf plugin in Codex, it does not copy the skill there; a copy made earlier stays until you remove it.
 - Codex in the ChatGPT desktop app uses the same `~/.codex`, so it should work, but this has not been tested.
 - It does not work in the **chat apps (web, mobile)** of ChatGPT, Claude or Gemini. This skill uses the CLIs on your computer and their logins, and a chat app cannot run commands on your computer.
 - If the host runs commands inside a sandbox, you have to approve running `aitf.sh run` outside the sandbox, because the peers need the network and their own login credentials.
@@ -199,6 +199,8 @@ aitf.sh ask <role> <prompt> <answer>  one call
 aitf.sh run <dir>                     call every <role>.prompt.md in the folder at the same time
 aitf.sh pack <dir> [title]            anonymize the answers as A, B, C and bundle them
 ```
+
+`run` prints one line per role: `ok` or `FAILED`, the provider, model and effort, and the bytes sent and received. For a failure it shows the last line of the CLI's log that names an error, a limit, a denial or a timeout (else the last line), and the path of the log.
 
 | Environment variable | Meaning |
 |---|---|
@@ -234,7 +236,7 @@ These limits are set with each CLI's own permission features and were checked on
 bash tests/test.sh
 ```
 
-It checks `aitf.sh` and `install.sh` with stub CLIs (185 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
+It checks `aitf.sh` and `install.sh` with stub CLIs (195 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
 
 Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, and 1.5.29 from the 0.2.2 row on):
 

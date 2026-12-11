@@ -33,6 +33,7 @@ pwd -P >"$CALLS/$mark.cwd"
 printf 'GIT_CONFIG_GLOBAL=%s\n' "${GIT_CONFIG_GLOBAL-}" >"$CALLS/$mark.env"
 case $prompt in *STUB-SLEEP*) exec sleep 20 ;; esac
 case $prompt in *STUB-FAIL*) echo "boom" >&2; exit 3 ;; esac
+case $prompt in *STUB-LIMIT*) printf '%s\n' "ERROR: You have hit your usage limit." "tokens used" "10,453" >&2; exit 1 ;; esac
 case $prompt in *STUB-EMPTY*) exit 0 ;; esac
 case $prompt in *STUB-DENIED*) echo "tool denied" >&2; exit 0 ;; esac
 if [ -n "$out" ]; then echo "answer from $name for $mark" >"$out"; else echo "answer from $name for $mark"; fi
@@ -77,6 +78,7 @@ out=$("$SH" run "$R")
 rc=$?
 ok "run: exit 0" [ $rc -eq 0 ]
 ok "run: four ok lines" [ "$(printf '%s\n' "$out" | grep -c '^ok ')" -eq 4 ]
+ok "run: each line reports the bytes sent and received" row "$out" "^ok +coder .*sent $(wc -c <"$R/coder.sent.md" | tr -d ' ') B, answer $(wc -c <"$R/coder.answer.md" | tr -d ' ') B\$"
 ok "run: leader answered by claude" has "$R/leader.answer.md" "answer from claude for MARK-leader"
 ok "run: coder answered by codex" has "$R/coder.answer.md" "answer from codex for MARK-coder"
 ok "run: researcher answered by agy" has "$R/researcher.answer.md" "answer from agy for MARK-researcher"
@@ -170,6 +172,7 @@ printf 'MARK-empty STUB-EMPTY\n' >"$R/leader.prompt.md"
 printf 'MARK-boom STUB-FAIL\n' >"$R/researcher.prompt.md"
 printf 'MARK-bare\n' >"$R/bare.prompt.md"
 printf 'MARK-denied STUB-DENIED\n' >"$R/agy.prompt.md"
+printf 'MARK-limit STUB-LIMIT\n' >"$R/codex.prompt.md"
 cp runs/r4/roles.conf "$R/roles.conf"
 out=$("$SH" run "$R" 2>&1)
 rc=$?
@@ -182,6 +185,10 @@ ok "fail: an empty answer shows the CLI's own last message" row "$out" '^FAILED 
 ok "fail: CLI error" row "$out" '^FAILED +researcher'
 ok "fail: CLI error text is in the log" has "$R/researcher.answer.md.log" "boom"
 ok "fail: ollama without a model" row "$out" '^FAILED +bare'
+ok "fail: the reason shown is the last log line that names an error, a limit or a denial" row "$out" '^FAILED +codex .*usage limit'
+ok "fail: a line of numbers at the end of the log is not taken for the reason" no row "$out" '^FAILED +codex .*: 10,453'
+ok "fail: without such a line, the last log line is the reason" row "$out" '^FAILED +researcher .*: boom '
+ok "fail: a failed role reports its bytes too" row "$out" '^FAILED +researcher .*sent [1-9][0-9]* B, answer 0 B$'
 R=runs/r6
 mkdir -p "$R"
 printf 'MARK-slow STUB-SLEEP\n' >"$R/leader.prompt.md"
@@ -189,6 +196,7 @@ start=$(date +%s)
 out=$(AITF_TIMEOUT=2 "$SH" run "$R" 2>&1)
 ok "timeout: reported as failed" row "$out" '^FAILED +leader'
 ok "timeout: reason in the log" has "$R/leader.answer.md.log" "timed out"
+ok "timeout: the reason shown is the timeout" row "$out" '^FAILED +leader .*timed out after 2s'
 ok "timeout: peer is killed early" [ $(($(date +%s) - start)) -lt 15 ]
 
 # 6. options
@@ -341,6 +349,14 @@ ok "install: Codex skill" [ -f "$H3/.codex/skills/aitf/SKILL.md" ]
 ok "install: Antigravity plugin" arg nomark install
 ok "install: shows the connections" row "$out" '^claude +found +ok'
 ok "install: points to setup" row "$out" 'deep_setup'
+ok "install: names the setup call on Codex and Antigravity" row "$out" 'Codex: \$aitf setup +Antigravity: /aitf setup'
+H4="$T/home4" # Codex already has the aitf plugin: a copy of the skill would show up as a second skill
+mkdir -p "$H4/.codex/plugins/cache/aitf/aitf/0.2.3"
+export HOME="$H4"
+out=$(bash "$(dirname "$SH")/../../../install.sh" 2>&1)
+ok "install: with the aitf plugin in Codex, the skill is not copied there" [ ! -e "$H4/.codex/skills/aitf" ]
+ok "install: the skipped copy is reported" row "$out" '^skipped +Codex'
+ok "install: the other hosts are installed as before" [ -f "$H4/.claude/skills/aitf/SKILL.md" ]
 
 # 14. run output inside a project's .aitf stays out of git; its settings can still be committed
 G="$T/proj3"
