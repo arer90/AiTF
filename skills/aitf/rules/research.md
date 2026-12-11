@@ -2,7 +2,7 @@
 
 1. Fix the question first: what is asked, over which scope, period and population, and what counts as an answer. Split it into 3 to 6 sub-questions.
 2. Start broad, then narrow. Survey the field with short, broad searches before going into detail.
-3. Prefer primary sources: papers, official documents, raw data and the text of laws > reviews and news reports > blogs and text written to attract search traffic. Check a fact you learned from a secondary source in the original; if you cannot get it, mark it "Check needed:".
+3. Prefer primary sources: papers, official documents, raw data and the text of laws > reviews and news reports > blogs and text written to attract search traffic. Check a fact you learned from a secondary source in the original; if you cannot get it, mark the claim `[? HOLD]` with the reason `cannot check`.
 4. Question every source: who wrote it and why, is there a better source, did you trace the quotation and the number back to their original context.
 5. Cross-check each key claim with 2 or more sources that are independent of each other. Several texts that copy the same original count as 1.
 6. Look for counter-evidence on purpose. Run at least 1 search that could overturn your conclusion.

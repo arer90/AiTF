@@ -15,7 +15,16 @@ The core path is each vendor's official CLI, called through its **login (subscri
 | `/deep_setup` | First setup: check which AIs are connected → choose the AI, model and effort for each role → connection test. On first use it runs automatically before anything else |
 | `/model_change [role=provider:model:effort ...]` | Changes only the AI, model and effort of each role. Without arguments it shows the table and asks |
 
-In Codex and Antigravity, call the `aitf` skill by name. Examples: `use the aitf skill for deep_judge: <target>`, `aitf setup`, `aitf model_change leader=claude:sonnet`.
+The call is the same on every host: `aitf <mode> <request>`, where `<mode>` is `research`, `judge`, `task` or `setup`. Only the way to start a skill differs.
+
+| Host | How to call | Checked |
+|---|---|---|
+| Claude Code | `/aitf <mode> <request>`, or the commands above | Run (`/aitf` with the request in words, and the commands above) |
+| Codex CLI and IDE extension | `$aitf <mode> <request>`, or pick `aitf` from `/skills` | From the [Codex documentation](https://developers.openai.com/codex/skills), not run |
+| Codex in the ChatGPT desktop app | Type `@` and pick `aitf` | From the same documentation, not run |
+| Antigravity | `/aitf <mode> <request>` | From the [Antigravity documentation](https://antigravity.google/docs/skills), not run |
+
+In the tests below, Codex and Antigravity were called by naming the skill in words, which also works: `use the aitf skill for deep_judge: <target>`, `aitf setup`, `aitf model_change leader=claude:sonnet`.
 
 ## Roles
 
@@ -78,7 +87,7 @@ Design rationale:
 
 | File (`skills/aitf/rules/`) | Contents |
 |---|---|
-| `core.md` | A response principles, B-0 the 4 reasoning and engineering principles, B workflow, E evaluation and verdict, S safety |
+| `core.md` | A response principles, B-0 the 4 reasoning and engineering principles, B workflow, E evaluation and verdict (with the verdict marks), S safety |
 | `plan.md` | Goals, non-goals and done criteria, pre-mortem, reversible decisions, right-sizing |
 | `design.md` | Short design docs, comparing alternatives, ADRs, boundaries first, designing for failure, UI and study design |
 | `coding.md` | Read before writing, checks first, small changes, verifying that packages exist, no tampering with tests, hypothesis-driven debugging |
@@ -89,9 +98,32 @@ To change a rule file, put a file with the same name in `~/.config/aitf/rules/` 
 
 Rules are instructions delivered in the prompt, so a model can break them. Anything that must hold without exception should be enforced with each tool's permission settings or hooks (this follows the distinction made in the [Claude Code documentation](https://code.claude.com/docs/en/best-practices)).
 
+### Marks in the answers
+
+Every answer uses the same marks, written in English whatever the language of the answer. An answer in another language adds a one-line legend in that language. The color dot is an addition to the mark and never replaces it, so the marks also read without color. `core.md` also rules out praise, flattery and any intensifier that the evidence in the answer does not support (A.10).
+
+| Mark | 한국어 | 日本語 | 简体中文 | Meaning |
+|---|---|---|---|---|
+| 🟢 `[+ AFFIRM]` | 긍정 | 肯定 | 肯定 | The evidence supports the claim |
+| 🔴 `[- REJECT]` | 부정 | 否定 | 否定 | The evidence contradicts the claim |
+| 🟡 `[? HOLD]` | 보류 | 保留 | 待定 | No verdict. The reason follows: `no evidence`, `cannot check` or `disputed` |
+| `[MEASURED]` | 측정됨 | 実測 | 实测 | Checked directly: code was run, or the original source or the data was read |
+| `[INFERRED]` | 추론됨 | 推論 | 推理得出 | Derived by logic |
+| `[SPECULATED]` | 추측됨 | 推測 | 猜测 | Unverified hypothesis, with a way to verify it. Alone it cannot carry AFFIRM or REJECT |
+| `fixed:` | 수정함 | 修正済み | 已修正 | Not a verdict: the author corrected its own draft |
+| `Decision needed:` | 확인 필요: | 要確認: | 需确认: | Not a verdict: what the user has to decide, at the top of the answer |
+
+AFFIRM and REJECT come with `[MEASURED]` or `[INFERRED]`. In a verdict the claims are ordered AFFIRM, REJECT, HOLD. The Japanese and Chinese words in the table were not reviewed by a native speaker. To change the color dots or leave them out, put your own edited `core.md` in `~/.config/aitf/rules/`. A rule file in `~/.config/aitf/rules/` or `./.aitf/rules/` replaces the shipped one, so a file you put there earlier still has the older words (`확인 필요:`, `[측정됨]`).
+
+### What the script enforces and what is only an instruction
+
+- **Enforced by `aitf.sh` and the CLIs' permission settings**: the time limit per call (`AITF_TIMEOUT`), web off (`AITF_SEARCH=0`), peers that cannot write files and read only the project folder (table under Script), no MCP tools for `claude` and `codex` peers, a prompt with key-shaped text is not sent, file edits only with `AITF_WRITE`.
+- **Instructions only, which a model can ignore**: short answers (core A.0, A.2), the maximum length that a prompt names in its OUTPUT line, the limit on rounds (one extra round in judge mode, two fix rounds in task mode), `quick`, the marks and color dots, no praise (A.10).
+- **Not there**: automatic shortening or summarizing of prompts and answers, and a cap on bytes or tokens. Answers are passed on whole: the skill tells the host never to retype or summarize an answer into a prompt.
+
 ### Added rules and their sources
 
-A.0 to A.7, B-0 and B in `core.md` are the author's own standards, unchanged. Of these, the 4 principles of B-0 are a Korean translation, with additions, of the four principles in [andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) (MIT, according to its README). The parts below were added in this repository.
+A.0 to A.7, B-0 and B in `core.md` are the author's own standards, translated from Korean into English in 0.2.4; the marks in them changed as described above. Of these, the 4 principles of B-0 go back to the four principles in [andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) (MIT, according to its README): the author's Korean version with additions, put into English again here. The parts below were added in this repository.
 
 | Rule | Source |
 |---|---|
@@ -119,6 +151,7 @@ A.0 to A.7, B-0 and B in `core.md` are the author's own standards, unchanged. Of
 
 Added as common practice, without a source: core A.8, E.2, E.5, E.6; plan 3, 5, 7, 10; design 6, 7, 8; coding 1, 10, 12; research 1, 5, 6, 11, 13; present 1 to 3, 5 to 7, 9.
 Taken from the author's other standards: plan 4, 11; design 10; coding 5, 8, 9; research 7, 8, 12; present 4, 8.
+Added in 0.2.4 at the author's request, after this skill judged its own rules: core A.10 (no praise, no unsupported intensifiers), the three verdict marks and their color dots in E.2 (three values, like the labels Supported, Refuted and NotEnoughInfo of FEVER, Thorne 2018, arXiv:1803.05355), `fixed:` and `Decision needed:`.
 
 ## Install and first setup
 
@@ -201,7 +234,7 @@ These limits are set with each CLI's own permission features and were checked on
 bash tests/test.sh
 ```
 
-It checks `aitf.sh` and `install.sh` with stub CLIs (167 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
+It checks `aitf.sh` and `install.sh` with stub CLIs (185 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
 
 Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, and 1.5.29 from the 0.2.2 row on):
 
@@ -221,10 +254,11 @@ Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2
 | What a Codex peer can read (0.2.3) | In a test project under the home folder: the Codex peer read the files inside and ran `git log`; it was refused a file outside the project, a symbolic link to that file, a listing of the home folder, a file in a temporary folder and an image outside the project (image viewer); it could not create a file (shell and patch tool) or reach the network from the shell; its web search worked. A tool installed by Homebrew did not run under the same limits (checked in Codex's sandbox, without an AI call). In write mode Codex edited a file, and read the file outside the project |
 | Full `/deep_judge` with the default roles (0.2.3) | A claim about a short Python function, with Claude Opus called as a peer leader: 3 AIs, 7 calls, all answered, 229 s (opinions → anonymous evaluation → verdict). Every claim in the verdict held when the host ran it in Python 3.9 and 3.14, and the score table matched a recalculation. Under the 0.2.3 limits the Codex peer read the file, ran Python and searched the web |
 | Labels, paths and the coder's effort (0.2.4) | The records of that run were packed again with `aitf.sh pack`: before, the absolute path of the project stood 18 and 15 times in the files passed on in the two rounds, and each AI had a different label in each round; after, 0 times, with the same label in both rounds. `ping` of the Codex `coder` role: Codex recorded the effort `high`, where the two Codex calls of that run had none |
+| Marks and languages (0.2.4) | The same three claims (one true, one false, one that cannot be checked) in English, Korean, Japanese and Chinese, each sent to Claude Sonnet, Codex (effort low) and Antigravity with the core rules only and web search off: 12 calls, all answered, 20 to 22 s per language. In all 12 answers the three marks were in English with their color dots, in the order AFFIRM, REJECT, HOLD; AFFIRM and REJECT carried `[INFERRED]`, HOLD carried its reason, and the answer was in the language of the request. The 9 answers that were not in English each had a legend line; its words differed between the AIs. 98,913 B sent, 5,343 B received |
 
-The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the rows after those. For 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again; for 0.2.2, only `ping` and the 0.2.2 row; for 0.2.3, only `ping` of the Codex `coder` role, the 0.2.3 row and the full `/deep_judge` row; for 0.2.4, only `ping` of the Codex `coder` role and the 0.2.4 row.
+The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the rows after those. For 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again; for 0.2.2, only `ping` and the 0.2.2 row; for 0.2.3, only `ping` of the Codex `coder` role, the 0.2.3 row and the full `/deep_judge` row; for 0.2.4, only `ping` of the Codex `coder` role and the 0.2.4 rows.
 
-Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, requests in languages other than Korean, whether an Antigravity peer can use MCP servers set up in Antigravity (none was set up on the test computer), whether the limits above hold on other CLI versions, whether the read limit of Codex peers works on Linux and Windows (it was checked on macOS only).
+Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, a full run in a language other than Korean (the language check above was one call per AI and language), whether an Antigravity peer can use MCP servers set up in Antigravity (none was set up on the test computer), whether the limits above hold on other CLI versions, whether the read limit of Codex peers works on Linux and Windows (it was checked on macOS only).
 
 ## Limitations and cautions
 
@@ -233,10 +267,10 @@ Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged o
 - What a peer reads, and your prompt, go to that peer's service, and prompts and answers are saved as they are in `.aitf/`. `aitf.sh` does not send a prompt that holds key-shaped text (an API key, a private key), but it cannot recognize other secrets or personal data. Do not use it in a folder with sensitive material, and do not put personal data or secrets in a prompt. What each peer can reach is in the table under Script.
 - Antigravity peers can search the web but cannot open a page: opening one took a shell command, and commands are denied. Give work that needs the full text of a source to a Claude role.
 - Use login-based calls within each service's terms and usage limits. Every call uses up part of that subscription's allowance.
-- About 3,600 to 4,500 characters of rules are prepended to every call. Codex used 4,292 to 33,666 tokens per call (measured in the tests above; less with web search off).
+- About 9,100 to 10,700 bytes of rules are prepended to every call (default roles). Measured with one Claude Haiku call per version, the leader's rules take 1,177 fewer input tokens in English than in Korean, and 759 fewer once the marks and A.10 are added; other vendors' tokenizers were not measured. Codex used 4,292 to 33,666 tokens per call (measured in the tests above, with the Korean rules; less with web search off), and reported 2,633 to 18,095 tokens per call in the language check (web search off, effort low).
 - Using several AIs takes many tokens. Anthropic has said that its multi-agent system uses about 15 times the tokens of a chat. Do not use it for simple questions.
 - `gdr` costs about $1-3 per task, as estimated in Google's documentation (https://ai.google.dev/gemini-api/docs/deep-research).
-- The rule files are in Korean. They tell the AIs to answer in the requester's language, but requests in other languages have not been tested. To use rules in another language, put files with the same names in `~/.config/aitf/rules/`.
+- The rule files are in English (in Korean up to 0.2.3). They tell the AIs to answer in the requester's language and to keep the marks in English; the Tests table has the check with single calls in four languages. To use rules in another language, put files with the same names in `~/.config/aitf/rules/`.
 - Login is checked by whether each CLI's status command succeeds (`claude auth status`, `codex login status`, `agy models`). Check the real connection with `ping`.
 - It was built on macOS, and real AI calls were tested there. Linux and Windows (Git Bash) are covered by the automated tests (stub CLIs) only. In Git Bash, a project path that an AI writes in the Windows form (`C:\...`) is not replaced by `./`.
 

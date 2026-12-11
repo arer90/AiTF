@@ -426,8 +426,22 @@ RULES="$REPO/skills/aitf/rules"
 hangul=$(printf '[\352-\355][\200-\277][\200-\277]') # the UTF-8 bytes of a Hangul syllable
 numbered() { grep -cE '^[0-9]+\. ' "$RULES/$1.md"; }
 ok "rules: the shipped rule files hold no Korean text" no env LC_ALL=C grep -q -- "$hangul" "$RULES"/core.md "$RULES"/plan.md "$RULES"/design.md "$RULES"/coding.md "$RULES"/research.md "$RULES"/present.md
-ok "rules: core keeps A.0 to A.9, B-0 1 to 4 and E.1 to E.7" [ "$(numbered core)" -eq 21 ]
+ok "rules: core keeps A.0 to A.10, B-0 1 to 4 and E.1 to E.7" [ "$(numbered core)" -eq 22 ]
 ok "rules: the topic files keep their rule numbers" [ "$(numbered plan) $(numbered design) $(numbered coding) $(numbered research) $(numbered present)" = "11 10 12 13 9" ]
+
+# 19. verdict marks, color dots and evidence tags: one fixed English spelling, and the older words are gone
+MODES="$REPO/skills/aitf/modes"
+green=$(printf '\360\237\237\242') red=$(printf '\360\237\224\264') yellow=$(printf '\360\237\237\241')
+ok "marks: a green dot stands before AFFIRM" has "$RULES/core.md" "$green \`[+ AFFIRM]\`"
+ok "marks: a red dot stands before REJECT" has "$RULES/core.md" "$red \`[- REJECT]\`"
+ok "marks: a yellow dot stands before HOLD" has "$RULES/core.md" "$yellow \`[? HOLD]\`"
+for m in '[MEASURED]' '[INFERRED]' '[SPECULATED]' 'fixed: <what changed>' 'Decision needed:' 'no evidence' 'cannot check' 'disputed'; do
+  ok "marks: core has $m" has "$RULES/core.md" "$m"
+done
+ok "marks: the marks stay in English in every language, with a legend" has "$RULES/core.md" "add a one-line legend in that language"
+ok "marks: no praise and no unsupported intensifiers (A.10)" has "$RULES/core.md" "10. No praise, flattery or unsupported intensifiers"
+ok "marks: the modes ask for the marks" [ "$(grep -lF -- '[+ AFFIRM]' "$MODES"/judge.md "$MODES"/research.md | wc -l | tr -d ' ')" -eq 2 ]
+ok "marks: the older words are gone from the rules and the modes" no grep -rqE 'supported, wrong|supported / wrong|Check needed:|\[measured\]|contradiction fixed|stays "?unresolved' "$RULES" "$MODES"
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

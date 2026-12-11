@@ -15,7 +15,16 @@ AiTF（AI Task Force）是一个技能兼插件：按角色把工作分给多个
 | `/deep_setup` | 首次设置：确认已连接的 AI → 为每个角色选择 AI、模型、effort → 连接测试。首次使用时会自动先执行 |
 | `/model_change [角色=提供方:模型:effort ...]` | 只修改各角色的 AI、模型、effort。不带参数时会显示表格并询问 |
 
-在 Codex 和 Antigravity 中按名称调用 `aitf` 技能。例如：`用 aitf 技能执行 deep_judge: <对象>`、`aitf setup`、`aitf model_change leader=claude:sonnet`。
+调用形式在任何宿主上都相同：`aitf <模式> <请求>`，`<模式>` 为 `research`、`judge`、`task`、`setup` 之一。不同的只是启动技能的方式。
+
+| 宿主 | 调用方式 | 验证情况 |
+|---|---|---|
+| Claude Code | `/aitf <模式> <请求>`，或上面的命令 | 已运行（`/aitf` 后用文字写请求，以及上面的命令） |
+| Codex CLI 和 IDE 扩展 | `$aitf <模式> <请求>`，或在 `/skills` 中选择 `aitf` | 依据 [Codex 文档](https://developers.openai.com/codex/skills)，未运行 |
+| ChatGPT 桌面应用中的 Codex | 输入 `@` 并选择 `aitf` | 依据同一文档，未运行 |
+| Antigravity | `/aitf <模式> <请求>` | 依据 [Antigravity 文档](https://antigravity.google/docs/skills)，未运行 |
+
+在下面的测试中，Codex 和 Antigravity 是用文字指明技能名称来调用的，这种方式同样可用：`用 aitf 技能执行 deep_judge: <对象>`、`aitf setup`、`aitf model_change leader=claude:sonnet`。
 
 ## 角色
 
@@ -78,7 +87,7 @@ rules.skeptic = research                # 该角色接收的规则主题
 
 | 文件（`skills/aitf/rules/`） | 内容 |
 |---|---|
-| `core.md` | A 回答原则，B-0 推理与工程 4 原则，B 工作流，E 评估与裁决，S 安全 |
+| `core.md` | A 回答原则，B-0 推理与工程 4 原则，B 工作流，E 评估与裁决（含裁决标记），S 安全 |
 | `plan.md` | 目标、非目标、完成条件，事前验尸，可逆的决策，匹配规模 |
 | `design.md` | 简短设计文档，备选方案比较，ADR，边界优先，面向失败的设计，UI 与研究设计 |
 | `coding.md` | 先读后写，检查优先，小改动，确认包是否存在，禁止篡改测试，假设-验证式调试 |
@@ -89,9 +98,32 @@ rules.skeptic = research                # 该角色接收的规则主题
 
 规则是通过提示词传达的指令，模型可能违反。必须无例外遵守的事项，请用各工具的权限设置或钩子来强制执行（遵循 [Claude Code 文档](https://code.claude.com/docs/en/best-practices)中的区分）。
 
+### 回答中使用的标记
+
+所有回答都使用同一套标记，无论回答用哪种语言，标记都用英文书写。非英文的回答会附上一行该语言的图例。色点是加在标记前的补充，不能代替标记，因此没有颜色也能读懂。`core.md` 还规定：不使用称赞、奉承，以及回答中的证据不支持的强调词（A.10）。
+
+| 标记 | 한국어 | 日本語 | 简体中文 | 含义 |
+|---|---|---|---|---|
+| 🟢 `[+ AFFIRM]` | 긍정 | 肯定 | 肯定 | 证据支持该主张 |
+| 🔴 `[- REJECT]` | 부정 | 否定 | 否定 | 证据与该主张相矛盾 |
+| 🟡 `[? HOLD]` | 보류 | 保留 | 待定 | 不作裁决，并写明理由：`no evidence`（没有证据）、`cannot check`（无法核实）、`disputed`（存在争议） |
+| `[MEASURED]` | 측정됨 | 実測 | 实测 | 直接核实：运行了代码，或阅读了原始出处、数据 |
+| `[INFERRED]` | 추론됨 | 推論 | 推理得出 | 由逻辑推导得出 |
+| `[SPECULATED]` | 추측됨 | 推測 | 猜测 | 未经验证的假设，并附验证方法。仅凭它不能标为 AFFIRM 或 REJECT |
+| `fixed:` | 수정함 | 修正済み | 已修正 | 不是裁决：作者对自己草稿的更正 |
+| `Decision needed:` | 확인 필요: | 要確認: | 需确认: | 不是裁决：需要用户决定的事项，放在回答最前面 |
+
+AFFIRM 和 REJECT 要附上 `[MEASURED]` 或 `[INFERRED]`。裁决书中的主张按 AFFIRM、REJECT、HOLD 的顺序排列。表中的日语和中文词语未经母语者审阅。要更改或去掉色点，请把自己修改过的 `core.md` 放到 `~/.config/aitf/rules/`。放在 `~/.config/aitf/rules/` 或 `./.aitf/rules/` 中的规则文件会取代自带的文件，所以以前放在那里的文件仍保留旧词（`확인 필요:`、`[측정됨]`）。
+
+### 脚本强制执行的与仅为指令的
+
+- **由 `aitf.sh` 和各 CLI 的权限设置强制执行**：每次调用的时间限制（`AITF_TIMEOUT`）、关闭网页（`AITF_SEARCH=0`）、对等方不能写文件且只能读取项目文件夹（见“脚本”一节的表）、`claude` 和 `codex` 对等方没有 MCP 工具、含有密钥形式字符串的提示词不会发送、只有指定 `AITF_WRITE` 时才能修改文件。
+- **仅为指令，模型可能不遵守**：简短的回答（core A.0、A.2）、提示词 OUTPUT 行中写明的最大长度、轮数限制（裁决模式的 1 次追加轮、任务模式的 2 次修正轮）、`quick`、标记和色点、禁止称赞（A.10）。
+- **没有的功能**：自动缩短或摘要提示词和回答，字节数或 token 数上限。回答原样传递：技能要求宿主不得把回答重新抄写或摘要后放进提示词。
+
 ### 补充的规则及来源
 
-`core.md` 中的 A.0\~7、B-0、B 原样沿用作者自己的标准。其中 B-0 的 4 条原则是将 [andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills)（README 中标注为 MIT）的四条原则译为韩语并加以补充而成。以下是本仓库新增的部分。
+`core.md` 中的 A.0\~7、B-0、B 是作者自己的标准，在 0.2.4 中由韩语译为英语，其中的标记也改成了上述形式。其中 B-0 的 4 条原则源自 [andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills)（README 中标注为 MIT）的四条原则：作者先将其译为韩语并加以补充，这里再译回英语。以下是本仓库新增的部分。
 
 | 规则 | 来源 |
 |---|---|
@@ -119,6 +151,7 @@ rules.skeptic = research                # 该角色接收的规则主题
 
 没有来源、作为通用惯例加入的：core A.8、E.2、E.5、E.6，plan 3、5、7、10，design 6、7、8，coding 1、10、12，research 1、5、6、11、13，present 1\~3、5\~7、9。
 从作者其他标准中移入的：plan 4、11，design 10，coding 5、8、9，research 7、8、12，present 4、8。
+0.2.4 中应作者要求、在用本技能裁决自身规则之后新增的：core A.10（禁止称赞和没有依据的强调词）、E.2 的三种裁决标记及其色点（与 FEVER 的 Supported、Refuted、NotEnoughInfo 一样为三值。Thorne 2018, arXiv:1803.05355）、`fixed:`、`Decision needed:`。
 
 ## 安装与首次设置
 
@@ -201,7 +234,7 @@ aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并�
 bash tests/test.sh
 ```
 
-用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（167 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
+用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（185 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
 
 用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28，从 0.2.2 那一行起为 1.5.29）：
 
@@ -221,10 +254,11 @@ bash tests/test.sh
 | Codex 对等方可读取的范围（0.2.3） | 在主目录下的测试项目中：Codex 对等方读取了项目内的文件并运行了 `git log`；项目外的文件、指向该文件的符号链接、主目录的列表、临时目录中的文件、项目外的图片（图片查看工具）均被拒绝；创建文件（shell 和补丁工具）以及从 shell 发出的网络请求也被拒绝；网络搜索可用。用 Homebrew 安装的工具在同样的限制下无法运行（不调用 AI，在 Codex 的沙箱中确认）。在写入模式下，Codex 修改了文件，也读取了项目外的文件 |
 | 用默认角色完整运行 `/deep_judge`（0.2.3） | 对一个简短 Python 函数的论断进行裁决，Claude Opus 作为对等方担任组长：3 个 AI，7 次调用全部有回答，229 秒（意见 → 匿名评估 → 裁决）。裁决中的各项论断由宿主在 Python 3.9 和 3.14 中实际运行后全部成立，评分表与重新计算一致。在 0.2.3 的限制下，Codex 对等方读取了文件、运行了 Python 并进行了网页搜索 |
 | 标签、路径和 coder 的 effort（0.2.4） | 用 `aitf.sh pack` 重新打包上述运行的记录：之前两轮传递的文件中项目的绝对路径分别出现 18 次和 15 次，同一个 AI 在两轮中的标签不同；之后为 0 次，两轮标签相同。Codex `coder` 角色的 `ping`：Codex 的记录中 effort 为 `high`（上述运行的 2 次 Codex 调用没有 effort） |
+| 标记与语言（0.2.4） | 把同样的三条主张（一条正确、一条错误、一条无法核实）分别用英语、韩语、日语、中文写出，各发送给 Claude Sonnet、Codex（effort low）和 Antigravity。只带 core 规则，关闭网页搜索：12 次调用全部有回答，每种语言 20\~22 秒。12 个回答中，三种标记都是英文并带色点，顺序为 AFFIRM、REJECT、HOLD；AFFIRM 和 REJECT 带 `[INFERRED]`，HOLD 带理由，回答使用请求的语言。9 个非英文回答都有图例行，其用词因 AI 而异。发送 98,913 B，接收 5,343 B |
 
-表中前 7 行是在 0.2.0 早期构建上运行的，之后没有再次运行。此后的改动通过离线测试和表中其后的各行确认。在 0.2.1 中只重新运行了其中的 `install.sh`、`detect`、`ping`，在 0.2.2 中只重新运行了 `ping` 和 0.2.2 那一行，在 0.2.3 中只重新运行了 Codex `coder` 角色的 `ping`、0.2.3 那一行和完整运行 `/deep_judge` 的那一行，在 0.2.4 中只重新运行了 Codex `coder` 角色的 `ping` 和 0.2.4 那一行。
+表中前 7 行是在 0.2.0 早期构建上运行的，之后没有再次运行。此后的改动通过离线测试和表中其后的各行确认。在 0.2.1 中只重新运行了其中的 `install.sh`、`detect`、`ping`，在 0.2.2 中只重新运行了 `ping` 和 0.2.2 那一行，在 0.2.3 中只重新运行了 Codex `coder` 角色的 `ping`、0.2.3 那一行和完整运行 `/deep_judge` 的那一行，在 0.2.4 中只重新运行了 Codex `coder` 角色的 `ping` 和 0.2.4 的各行。
 
-未能确认的：`ollama` 和 `gdr` 的真实调用，未登录状态下 `detect` 的显示（两者都只用模拟的 CLI 检查过），ChatGPT 桌面应用，在 Linux 和 Windows 上的真实 AI 调用，用韩语以外的语言发出的请求，在 Antigravity 中设置了 MCP 服务器时 Antigravity 对等方能否使用它（测试用的电脑上没有设置服务器），在其他 CLI 版本上上述限制是否相同，Codex 对等方的读取限制在 Linux 和 Windows 上是否有效（只在 macOS 上确认过）。
+未能确认的：`ollama` 和 `gdr` 的真实调用，未登录状态下 `detect` 的显示（两者都只用模拟的 CLI 检查过），ChatGPT 桌面应用，在 Linux 和 Windows 上的真实 AI 调用，用韩语以外的语言进行的完整运行（上面的语言检查是每个 AI、每种语言各调用一次），在 Antigravity 中设置了 MCP 服务器时 Antigravity 对等方能否使用它（测试用的电脑上没有设置服务器），在其他 CLI 版本上上述限制是否相同，Codex 对等方的读取限制在 Linux 和 Windows 上是否有效（只在 macOS 上确认过）。
 
 ## 限制与注意事项
 
@@ -233,10 +267,10 @@ bash tests/test.sh
 - 对等方读取的内容和你的问题会发送给该对等方的服务，问题和答案会原样保存在 `.aitf/` 中。`aitf.sh` 不会发送含有密钥形式字符串（API 密钥、私钥）的问题，但无法识别其他机密或个人信息。不要在含有敏感资料的目录中使用，也不要在问题中放入个人信息或机密值。各对等方可访问的范围见脚本一节的表格。
 - Antigravity 对等方可以搜索网页，但不能打开网页：打开网页原先要用 shell 命令，而命令执行已被拒绝。需要阅读原文的工作请交给 Claude 角色。
 - 请在各服务的条款和用量限制范围内使用登录调用。每次调用都会消耗各订阅的用量。
-- 每次调用前会附加约 3,600\~4,500 个字符的规则。Codex 每次调用使用了 4,292\~33,666 个 token（上述测试的实测值，关闭网页搜索后会减少）。
+- 每次调用前会附加约 9,100\~10,700 字节的规则（默认角色）。用 Claude Haiku 对每个版本各调用一次测得：组长收到的规则，英文版比韩文版少 1,177 个输入 token，加入标记和 A.10 之后仍少 759 个。未用其他厂商的分词器测量。Codex 每次调用使用了 4,292\~33,666 个 token（上述测试的实测值，当时为韩文规则；关闭网页搜索后会减少），在语言检查中每次调用记录为 2,633\~18,095 个 token（关闭网页搜索，effort low）。
 - 使用多个 AI 会消耗大量 token。Anthropic 表示其多智能体系统使用的 token 约为聊天的 15 倍。简单问题请不要使用。
 - `gdr` 的费用按 Google 文档估算约为每个任务 $1-3（ https://ai.google.dev/gemini-api/docs/deep-research ）。
-- 规则文件用韩语编写。规则要求用请求者的语言作答，但韩语以外的请求未经测试。要使用其他语言的规则，请把同名文件放到 `~/.config/aitf/rules/`。
+- 规则文件用英语编写（0.2.3 及之前为韩语）。规则要求用请求者的语言作答，并让标记保持英文。用四种语言各调用一次的检查见测试表。要使用其他语言的规则，请把同名文件放到 `~/.config/aitf/rules/`。
 - 登录确认依据各 CLI 状态命令（`claude auth status`、`codex login status`、`agy models`）是否成功。实际连接请用 `ping` 确认。
 - 在 macOS 上开发并测试了真实 AI 调用。Linux 和 Windows（Git Bash）只通过自动测试（模拟的 CLI）确认。在 Git Bash 中，AI 以 Windows 形式（`C:\...`）写出的项目路径不会被替换为 `./`。
 

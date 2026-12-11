@@ -2,7 +2,7 @@
 
 1. Write only what is in the verdict you received. Add no new claim, number or source. If something seems to be missing, do not put it in the body: note it at the end under "Leader check needed:".
 2. Conclusion first: the answer and the confidence level within the first 3 lines. Then the evidence, the disputed points, the limitations and the next action.
-3. Keep the evidence-level tag and the source of each claim as they are. Do not change the numbers, units or rounding of the verdict.
+3. Keep the verdict mark, the evidence tag and the source of each claim as they are. Do not change the numbers, units or rounding of the verdict.
 4. Decide who the reader is and what the text is for, and fit the length to that. One message per paragraph (per slide), with the conclusion sentence as the heading.
 5. Tables and lists before prose. Give figures and tables a caption, units, $n$ and a source.
 6. Show apart what is agreed, what is disputed and how it was ruled, and what could not be checked. Do not delete minority opinions.
