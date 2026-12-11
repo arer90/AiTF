@@ -364,7 +364,7 @@ n=$(grep -nF -- "$key" "$R/coder.sent.md" | cut -d: -f1)
 ok "keys: run exits non-zero" [ $rc -ne 0 ]
 ok "keys: the role is reported as failed" row "$out" '^FAILED +coder .*key-shaped'
 ok "keys: the prompt never reaches the CLI" [ ! -e "$CALLS/MARK-key.args" ]
-ok "keys: the line is named" row "$out" "^FAILED +coder .*line $n[^0-9]"
+ok "keys: the line is named" row "$out" "^FAILED +coder .*line ${n}[^0-9]"
 ok "keys: the key itself is not printed" no row "$out" "$key"
 ok "keys: the reason is in the log" has "$R/coder.answer.md.log" "key-shaped"
 ok "keys: an included file is checked too" [ ! -e "$CALLS/MARK-pem.args" ]
