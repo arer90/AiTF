@@ -19,6 +19,7 @@
 #   a line "@include <file>" is replaced by that file. Rule files are looked up in <project>/.aitf/rules/,
 #   ~/.config/aitf/rules/, then this skill's rules/.
 # <project> is the directory whose .aitf/ holds <dir> (else the current directory); peers run there.
+# Prompts and answers in <project>/.aitf/ stay out of git: run, ask and pack write a .gitignore there if it has none.
 # Env: AITF_TIMEOUT=<seconds per call>  default 1200, gdr 3600
 #      AITF_SEARCH=0                    turn off codex web search
 #      AITF_WRITE="<role> ..."          roles allowed to edit files in the project directory (codex only)
@@ -43,6 +44,13 @@ anchor() { # anchor <dir>: point PROJ and ROOT at the .aitf directory that holds
     fi
     d=${d%/*}
   done
+}
+
+private() { # keep prompts and answers out of git: give the project's .aitf a .gitignore unless it has one
+  if [ -n "$ROOT" ] && [ ! -e "$PROJ/.gitignore" ]; then
+    printf '%s\n' '# Written by aitf.sh: run output stays out of git; roles.conf and rules/*.md can be committed.' \
+      '*' '!roles.conf' '!rules/' '!rules/*.md' >"$PROJ/.gitignore"
+  fi
 }
 
 abspath() { printf '%s/%s' "$(cd "$(dirname "$1")" && pwd -P)" "$(basename "$1")"; }
@@ -149,6 +157,7 @@ ask() { # ask <role> <prompt-file> <answer-file>
   out=$(abspath "$out")
   d=$(dirname "$in")
   anchor "$d"
+  private
   spec=$(spec_of "$role" "$d") || { echo "FAILED $role: no such role in roles.conf" >&2; return 2; }
   set -- $spec
   p=$1 m=${2:-} e=${3:-}
@@ -190,6 +199,7 @@ ask() { # ask <role> <prompt-file> <answer-file>
 run() { # run <dir>
   local d=$1 f role code msg rc=0 found=0
   anchor "$d"
+  private
   for f in "$d"/*.prompt.md; do
     [ -e "$f" ] || continue
     found=1
@@ -219,6 +229,7 @@ pack() { # pack <dir> [title]: label the answers A, B, C... in random order, wit
   local d=$1 title=$2 f role other L i=0 tab
   tab=$(printf '\t')
   anchor "$d"
+  private
   mkdir -p "$d/pack"
   rm -f "$d/pack/"*.md "$d/pack/labels.tsv"
   for f in "$d"/*.answer.md; do
@@ -293,6 +304,7 @@ set_conf() { # set_conf <key> <value...>: write "<key> = <value>" to the user's 
 ping() { # ping [role ...]: one short call per distinct setting, without rules or web search
   local d r spec seen="|" rc=0
   d=$(mktemp -d "${TMPDIR:-/tmp}/aitf-ping.XXXXXX") || return 2
+  # shellcheck disable=SC2046 # role names are single words, one per line: splitting them is intended
   [ $# -gt 0 ] || set -- $(role_names "")
   for r in "$@"; do
     if ! spec=$(spec_of "$r" ""); then

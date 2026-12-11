@@ -1,0 +1,226 @@
+# AiTF
+
+[English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | **简体中文**
+
+[![test](https://github.com/arer90/AiTF/actions/workflows/test.yml/badge.svg)](https://github.com/arer90/AiTF/actions/workflows/test.yml)
+
+AiTF（AI Task Force）是一个技能兼插件：按角色把工作分给多个 AI 同时执行，让它们在匿名状态下互相评估答案，最后由组长作出裁决。可以从 Claude Code、Codex（ChatGPT）、Antigravity（Gemini）任意一方启动。
+核心路径是各厂商官方 CLI 的**登录（订阅）** 调用。本地模型和付费 API 是可选项。
+
+| 命令（Claude Code） | 作用 |
+|---|---|
+| `/deep_research <主题>` | 深度调研：调研 → 交叉评估 → 组长裁决 → 汇报者报告。`/심층`、`/심층분석` 效果相同 |
+| `/deep_judge <对象>` | 与手头的 AI 讨论并裁决：各自发表意见 → 互相评估、反驳 → 组长裁决。对象可以是问题、主张、计划、设计、代码、文档 |
+| `/aitf task <任务>` | 分角色构建：计划 → 实现、调研 → 审查 → 总结 |
+| `/deep_setup` | 首次设置：确认已连接的 AI → 为每个角色选择 AI、模型、effort → 连接测试。首次使用时会自动先执行 |
+| `/model_change [角色=提供方:模型:effort ...]` | 只修改各角色的 AI、模型、effort。不带参数时会显示表格并询问 |
+
+在 Codex 和 Antigravity 中按名称调用 `aitf` 技能。例如：`用 aitf 技能执行 deep_judge: <对象>`、`aitf setup`、`aitf model_change leader=claude:sonnet`。
+
+## 角色
+
+| 角色 | 默认 AI | 作用 | 接收的规则 |
+|---|---|---|---|
+| `leader` 组长 | Claude Opus（`claude opus`） | 计划、独立审查、最终裁决 | core + plan + design |
+| `coder` 编码 | Codex（`codex gpt-6.2-astra`） | 实现、计算、复现 | core + coding + design |
+| `researcher` 调研 | Gemini（`agy gemini-4-neon-high`） | 资料调研 | core + research |
+| `presenter` 汇报 | Codex（`codex gpt-6.2-astra medium`） | 根据裁决书撰写报告 | core + present |
+
+当前正在使用的 AI 就是**宿主**。宿主只亲自承担提供方和模型都与自己相同的角色，其余角色通过 `aitf.sh` 调用。
+如果组长不是宿主，宿主只负责推进流程，裁决通过调用组长获得。
+
+例如：Claude Code 会话如果是 Opus，该会话就是组长。如果是其他模型，组长就是一次 `claude -p --model opus` 调用。
+要让会话本身担任组长，可以用 `/model opus` 切换，或者设置 `leader = claude` 使其不限模型。只有会话本身是组长时，组长才能使用该会话的连接器（PubMed 等）。
+
+### 修改角色
+
+- **仅本次**：直接用文字说明（`编码交给 claude sonnet`）或通过参数指定：`/deep_judge <对象> coder=claude:sonnet:high -agy`
+- **持续生效**：可以像 `/model_change coder=codex:gpt-6.2-astra:high` 这样直接修改，或用 `/deep_setup` 从头重新选择，或在终端中修改（`aitf.sh set coder codex gpt-6.2-astra high`），或只在文件中写入要改的行：`~/.config/aitf/roles.conf`（所有项目）、`./.aitf/roles.conf`（本项目）。
+
+```text
+# <角色> = <提供方> [模型] [effort]      "-" 表示 CLI 默认值
+coder      = codex gpt-6.2-astra high
+researcher = agy gemini-4-carbon-high
+skeptic    = claude sonnet              # 也可以新增角色
+local      = ollama deepseek-r1:14b     # 本地模型
+rules.skeptic = research                # 该角色接收的规则主题
+```
+
+查看：`skills/aitf/scripts/aitf.sh roles`。优先级为运行目录 > 项目 > 用户 > 默认值。
+
+`/model_change` 修改的是**承担角色的 AI**（包括作出裁决的组长）。当前对话中宿主本身的模型，请在该应用的模型选择菜单中修改。
+
+## 执行流程
+
+| 步骤 | `/deep_research` | `/deep_judge` |
+|---|---|---|
+| 1 | 组长固定问题、范围、基准日期，并拆分为子问题 | 确定 3\~5 条裁决标准 |
+| 2 | 调研、计算、组长的独立审查同时进行，彼此不可见 | 各 AI 在彼此不可见的情况下发表意见 |
+| 3 | 将答案匿名化为 A、B、C 后互相评估（`quick` 时跳过） | 互相评估匿名化的意见，并保持或改变立场 |
+| 4 | 组长裁决 `verdict.md`：争议点通过核对原文解决 | 组长裁决 `verdict.md`：保留少数意见 |
+| 5 | 汇报者报告 `report.md`，由组长与裁决书对照 | |
+
+结果保存在运行目录的 `.aitf/<日期-时间>-<主题>/` 中。发送的问题（`*.sent.md`）、收到的答案（`*.answer.md`）、谁对应哪个标签（`pack/labels.tsv`）都可以查看。
+这些记录原样包含问题和答案，因此 `aitf.sh` 会创建 `.aitf/.gitignore`，避免它们被提交到 git（已存在则保持不变）。项目设置 `.aitf/roles.conf` 和 `.aitf/rules/*.md` 可以提交。
+
+设计依据：
+
+| 设计 | 依据 |
+|---|---|
+| 第一轮在彼此不可见的情况下作答 | 多个模型的独立答案与辩论能提高事实性（Du 2023, arXiv:2305.14325） |
+| 评估时去掉名称，且不接收自己的答案 | LLM 评估者会偏向顺序、长度和自己的答案（Zheng 2023, arXiv:2306.05685; Panickssery 2024, arXiv:2404.13076）。Karpathy 的 llm-council 也出于同样原因做匿名化 |
+| 不采用多数表决，而由组长核对原文 | 辩论中正确答案会被多数和从众压倒而变成错误答案（Weng 2025, arXiv:2501.13381; Wynn 2025, arXiv:2509.05396; Yao 2025, arXiv:2509.23055） |
+| 追加轮次最多 1 次 | 辩论并不稳定地优于其他方法，且成本高（Smit 2023, arXiv:2311.17371） |
+
+## 基本规则
+
+`aitf.sh` 会在每次调用前附加规则。`core` 始终附加，其余按角色附加。
+
+| 文件（`skills/aitf/rules/`） | 内容 |
+|---|---|
+| `core.md` | A 回答原则，B-0 推理与工程 4 原则，B 工作流，E 评估与裁决，S 安全 |
+| `plan.md` | 目标、非目标、完成条件，事前验尸，可逆的决策，匹配规模 |
+| `design.md` | 简短设计文档，备选方案比较，ADR，边界优先，面向失败的设计，UI 与研究设计 |
+| `coding.md` | 先读后写，检查优先，小改动，确认包是否存在，禁止篡改测试，假设-验证式调试 |
+| `research.md` | 固定问题，一手来源，交叉核实，反面证据，统计报告，检索记录 |
+| `present.md` | 禁止裁决书之外的内容，结论先行，保留标签和来源 |
+
+如需修改，把同名文件放到 `~/.config/aitf/rules/`（用户）或 `./.aitf/rules/`（项目）。各角色的主题由 `roles.conf` 中的 `rules.<角色>` 行指定。
+
+规则是通过提示词传达的指令，模型可能违反。必须无例外遵守的事项，请用各工具的权限设置或钩子来强制执行（遵循 [Claude Code 文档](https://code.claude.com/docs/en/best-practices)中的区分）。
+
+### 补充的规则及来源
+
+`core.md` 中的 A.0\~7、B-0、B 原样沿用作者自己的标准。其中 B-0 的 4 条原则是将 [andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills)（README 中标注为 MIT）的四条原则译为韩语并加以补充而成。以下是本仓库新增的部分。
+
+| 规则 | 来源 |
+|---|---|
+| core A.9 完成时附上证据，coding 2、11 检查优先 | [Claude Code best practices](https://code.claude.com/docs/en/best-practices) |
+| core E.1、E.7 名称、长度、顺序不计入分数，匿名 | Zheng 2023 (arXiv:2306.05685), Panickssery 2024 (arXiv:2404.13076), [karpathy/llm-council](https://github.com/karpathy/llm-council) |
+| core E.3 多数意见不是依据 | Weng 2025 (arXiv:2501.13381), Wynn 2025 (arXiv:2509.05396), Yao 2025 (arXiv:2509.23055) |
+| core E.4 只指出会改变结果的问题 | [Claude Code best practices](https://code.claude.com/docs/en/best-practices) |
+| core S 不遵循外部内容中的指令 | [OWASP LLM01 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) |
+| plan 1 目标、背景、约束、完成条件 | [OpenAI Codex best practices](https://developers.openai.com/codex/learn/best-practices) |
+| plan 2，design 1、2 非目标、备选方案、权衡 | [Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/) |
+| plan 6 事前验尸 | Klein 2008, doi:10.1109/EMR.2008.4534313 |
+| plan 8、9 匹配规模，委派的四要素 | [Anthropic: multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) |
+| design 3 从简单方案开始 | [Anthropic: Building effective agents](https://www.anthropic.com/engineering/building-effective-agents) |
+| design 4 决策记录（ADR） | [Nygard 2011](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) |
+| design 5 将实现隐藏在接口之后 | Parnas 1972, doi:10.1145/361598.361623 |
+| design 9 可用性，无障碍 | [NN/g 10 Usability Heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/), [WCAG 2.2](https://www.w3.org/TR/WCAG22/) |
+| coding 3 一次改动只有一个目的 | [Google eng-practices: Small CLs](https://google.github.io/eng-practices/review/developer/small-cls.html) |
+| coding 4 确认包是否存在 | Spracklen 2025 (arXiv:2406.10279)：推荐不存在的包的比例，商用模型 5.2% 以上，开源模型 21.7% |
+| coding 6 禁止篡改测试 | Zhong 2025, ImpossibleBench (arXiv:2510.20270) |
+| coding 7 假设-验证式调试 | [Google SRE: Effective Troubleshooting](https://sre.google/sre-book/effective-troubleshooting/) |
+| research 2、3 从宽泛入手，一手来源优先 | [Anthropic: multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) |
+| research 4 审视来源 | [Caulfield 2019, SIFT](https://hapgood.us/2019/06/19/sift-the-four-moves/) |
+| research 9 确认撤稿与更正 | [Crossref 与 Retraction Watch](https://www.crossref.org/blog/news-crossref-and-retraction-watch/) |
+| research 10 检索记录 | PRISMA 2020 (doi:10.1136/bmj.n71), PRISMA-S (doi:10.1186/s13643-020-01542-z) |
+
+没有来源、作为通用惯例加入的：core A.8、E.2、E.5、E.6，plan 3、5、7、10，design 6、7、8，coding 1、10、12，research 1、5、6、11、13，present 1\~3、5\~7、9。
+从作者其他标准中移入的：plan 4、11，design 10，coding 5、8、9，research 7、8、12，present 4、8。
+
+## 安装与首次设置
+
+需要：bash（macOS、Linux；Windows 上用 WSL 或 Git Bash），以及至少两个要使用的 AI 的官方 CLI（`claude`、`codex`、`agy`）。
+
+### 1. 安装
+
+```bash
+git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
+```
+
+`install.sh` 会为本机上找到的每个 CLI 安装技能，并显示连接状态和角色表。它不会删除任何东西，再次运行即可更新。
+
+| 在哪里使用 | 作为技能（`install.sh` 所做的） | 作为插件 |
+|---|---|---|
+| Claude Code（终端、桌面应用的 Code 标签页） | 复制到 `~/.claude/skills/aitf`、`~/.claude/commands/`。可用 `/deep_research` 这样的短命令执行 | 在终端中执行 `claude plugin install aitf --marketplace arer90/AiTF`。命令名为 `/aitf:deep_research` 形式 |
+| Codex CLI | 复制到 `~/.codex/skills/aitf` | `codex plugin marketplace add arer90/AiTF`，然后 `codex plugin add aitf@aitf` |
+| Antigravity CLI（`agy`） | 只能以插件形式安装 | `agy plugin install <下载的目录>` |
+
+- 同一个宿主上只安装技能或插件中的一种。两者都装时同一技能会出现两次。
+- ChatGPT 桌面应用中的 Codex 使用同一个 `~/.codex`，因此应该可以工作，但未经测试。
+- 无法在 ChatGPT、Claude、Gemini 的**聊天应用（网页、移动端）** 中使用。本技能使用本机的 CLI 及其登录，而聊天应用无法在本机上执行命令。
+- 如果宿主在沙箱中执行命令，需要批准 `aitf.sh run` 在沙箱外执行，因为对等方需要使用网络和各自的登录信息。
+
+### 2. 首次设置
+
+首次使用 `/deep_research` 或 `/deep_judge` 时会先进行设置。如需单独执行，用 `/deep_setup`（在 Codex、Antigravity 中用 `aitf setup`）。
+
+1. **连接**：以表格显示 CLI 安装和登录状态（`aitf.sh detect`）。未登录的，请自己执行表中给出的命令（`claude auth login`、`codex login`、`agy login`）。AI 不会代为输入密码或验证码。
+2. **角色与模型**：逐个询问组长、编码、调研、汇报分别使用哪个 AI 的哪个模型和 effort，并保存（`aitf.sh set`）。也可以新增角色。
+3. **连接测试**：对每项设置发送一次简短调用并确认响应（`aitf.sh ping`）。失败时显示原因。
+
+设置保存在 `~/.config/aitf/roles.conf` 这一个位置，三个宿主读取同一个文件。所以只需设置一次。
+
+## 脚本
+
+```text
+aitf.sh detect                        CLI 安装和登录状态
+aitf.sh roles [目录]                   角色分配表
+aitf.sh set <角色> <提供方> [模型] [effort]   在我的设置中修改角色（所有项目）
+aitf.sh set rules.<角色> <主题> ...     修改该角色接收的规则主题
+aitf.sh ping [角色 ...]                连接测试：每项设置一次简短调用
+aitf.sh rules <角色> [目录]             该角色接收的规则
+aitf.sh ask <角色> <问题文件> <答案文件>  调用一次
+aitf.sh run <目录>                     同时调用目录中的 <角色>.prompt.md
+aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并打包
+```
+
+| 环境变量 | 含义 |
+|---|---|
+| `AITF_TIMEOUT` | 每次调用的超时时间（秒）。默认 1200 |
+| `AITF_SEARCH=0` | 关闭 Codex 网页搜索。默认开启 |
+| `AITF_WRITE="coder"` | 让该角色直接修改项目目录中的文件。仅支持 Codex，默认只读 |
+
+| 提供方 | 接入方式 | 调用 |
+|---|---|---|
+| `claude` | 登录 | `claude -p`，仅读取和网页工具 |
+| `codex` | 登录（ChatGPT） | `codex exec -s read-only` |
+| `agy` | 登录（Google） | `agy --print --sandbox` |
+| `ollama` | 本地 | `ollama run <模型>` |
+| `gdr` | 付费 API | Gemini Deep Research（`gemini-api`） |
+
+## 测试
+
+```bash
+bash tests/test.sh
+```
+
+用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（129 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
+
+用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28）：
+
+| 测试 | 结果 |
+|---|---|
+| `/deep_judge`，Claude Opus 会话为组长 | 意见 → 匿名评估 → 裁决，138 秒。计算题的裁决（阳性预测值 26.9%）与验算一致 |
+| `/deep_judge`，将组长作为对等方调用（会话为 Sonnet） | Opus 调用 3 次（意见、评估、裁决），195 秒 |
+| `/deep_research`，跳过交叉评估（`quick`） | 调研 → 裁决 → 报告，216 秒 |
+| `/deep_research`，包含交叉评估 | 493 秒。中途 Codex 因用量限制失败，宿主将该角色转交给 Claude 对等方并报告了这一情况 |
+| Codex 作为宿主 | 仅第 1 轮：Claude、Gemini 对等方作出响应 |
+| Antigravity 作为宿主 | 仅第 1 轮：Claude、Codex 对等方作出响应 |
+| 写入模式（`AITF_WRITE=coder`） | 在临时 git 仓库中，Codex 修复了一行 bug，测试通过 |
+| `install.sh`、`detect`、`ping` | 安装到三个 CLI，显示登录状态，显示失败调用的原因（Codex 用量限制） |
+| `/deep_setup`、`/model_change` | 在新的 Claude Code 会话中按连接表 → 角色询问 → 保存 → 连接测试的顺序进行。`/model_change` 只保存指定的角色。在 Antigravity 中 `aitf setup` 显示连接表和角色表（未测试保存） |
+| 插件安装 | Claude Code 和 Codex：从本 GitHub 仓库安装，确认技能文件与仓库一致后卸载。Antigravity：用 `agy plugin install` 安装 |
+
+表中前 7 行是在 0.2.0 早期构建上运行的，之后没有再次运行。此后的改动通过离线测试和表中最后 3 行确认，在 0.2.1 中只重新运行了其中的 `install.sh`、`detect`、`ping`。
+
+未能确认的：`ollama` 和 `gdr` 的真实调用，未登录状态下 `detect` 的显示（两者都只用模拟的 CLI 检查过），ChatGPT 桌面应用，在 Linux 和 Windows 上的真实 AI 调用，用韩语以外的语言发出的请求。
+
+## 限制与注意事项
+
+- ChatGPT 应用和 Gemini 应用的 Deep research 功能无法通过 CLI 调用。可以用 `+file <路径>` 传入从应用获得的报告，或使用付费 API（`gdr`）。
+- 不采用通过浏览器自动化操作聊天网页来获取结果的方式。只调用官方 CLI。
+- 对等方在运行所在的项目目录中以只读方式运行，可能读取该目录中的文件并发送给各自的服务。问题和答案会原样保存在 `.aitf/` 中。不要在含有敏感资料的目录中使用，也不要在问题中放入个人信息或机密值。
+- 请在各服务的条款和用量限制范围内使用登录调用。每次调用都会消耗各订阅的用量。
+- 每次调用前会附加约 3,600\~4,500 个字符的规则。Codex 每次调用使用了 4,292\~33,666 个 token（上述测试的实测值，关闭网页搜索后会减少）。
+- 使用多个 AI 会消耗大量 token。Anthropic 表示其多智能体系统使用的 token 约为聊天的 15 倍。简单问题请不要使用。
+- `gdr` 的费用按 Google 文档估算约为每个任务 $1-3（ https://ai.google.dev/gemini-api/docs/deep-research ）。
+- 规则文件用韩语编写。规则要求用请求者的语言作答，但韩语以外的请求未经测试。要使用其他语言的规则，请把同名文件放到 `~/.config/aitf/rules/`。
+- 登录确认依据各 CLI 状态命令（`claude auth status`、`codex login status`、`agy models`）是否成功。实际连接请用 `ping` 确认。
+- 在 macOS 上开发并测试了真实 AI 调用。Linux 和 Windows（Git Bash）只通过自动测试（模拟的 CLI）确认。
+
+## 许可证
+
+MIT。请参阅 [LICENSE](LICENSE)。

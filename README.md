@@ -1,218 +1,226 @@
 # AiTF
 
-여러 AI에 역할을 나눠 동시에 일을 시키고, 서로의 답을 이름 없이 평가하게 한 뒤, 리더가 판정하는 스킬이자 플러그인입니다. Claude Code, Codex(ChatGPT), Antigravity(Gemini) 어느 쪽에서 시작해도 됩니다.
-핵심 경로는 각 회사 공식 CLI의 **로그인(구독)** 호출입니다. 로컬 모델과 유료 API는 선택 사항입니다.
+**English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
-| 명령 (Claude Code) | 하는 일 |
+[![test](https://github.com/arer90/AiTF/actions/workflows/test.yml/badge.svg)](https://github.com/arer90/AiTF/actions/workflows/test.yml)
+
+AiTF (AI Task Force) is a skill and plugin that splits work across several AIs by role, runs them at the same time, has them evaluate each other's answers without names, and ends with the leader's verdict. You can start it from Claude Code, Codex (ChatGPT) or Antigravity (Gemini).
+The core path is each vendor's official CLI, called through its **login (subscription)**. Local models and paid APIs are optional.
+
+| Command (Claude Code) | What it does |
 |---|---|
-| `/deep_research <주제>` | 심층 조사: 조사 → 교차 평가 → 리더 판정 → 발표자 보고서. `/심층`, `/심층분석`도 같습니다 |
-| `/deep_judge <대상>` | 가진 AI들과 토의·판정: 각자 의견 → 서로 평가·반박 → 리더 판정. 대상은 질문, 주장, 계획, 설계, 코드, 문서 |
-| `/aitf task <작업>` | 역할을 나눠 만들기: 계획 → 구현·조사 → 검토 → 요약 |
-| `/deep_setup` | 첫 설정: 연결된 AI 확인 → 역할별 AI·모델·effort 선택 → 연결 시험. 처음 쓸 때는 자동으로 먼저 진행합니다 |
-| `/model_change [역할=제공자:모델:effort ...]` | 역할별 AI·모델·effort만 바꾸기. 인자 없이 쓰면 표를 보여 주고 묻습니다 |
+| `/deep_research <topic>` | Deep research: research → cross-evaluation → leader verdict → presenter report. `/심층` and `/심층분석` do the same |
+| `/deep_judge <target>` | Discussion and verdict with the AIs you have: individual opinions → mutual evaluation and rebuttal → leader verdict. The target can be a question, claim, plan, design, code or document |
+| `/aitf task <task>` | Building with split roles: plan → implementation and research → review → summary |
+| `/deep_setup` | First setup: check which AIs are connected → choose the AI, model and effort for each role → connection test. On first use it runs automatically before anything else |
+| `/model_change [role=provider:model:effort ...]` | Changes only the AI, model and effort of each role. Without arguments it shows the table and asks |
 
-Codex와 Antigravity에서는 `aitf` 스킬을 이름으로 부릅니다. 예: `aitf 스킬로 deep_judge: <대상>`, `aitf setup`, `aitf model_change leader=claude:sonnet`.
+In Codex and Antigravity, call the `aitf` skill by name. Examples: `use the aitf skill for deep_judge: <target>`, `aitf setup`, `aitf model_change leader=claude:sonnet`.
 
-## 역할
+## Roles
 
-| 역할 | 기본 AI | 하는 일 | 받는 규칙 |
+| Role | Default AI | What it does | Rules it receives |
 |---|---|---|---|
-| `leader` 리더 | Claude Opus (`claude opus`) | 계획, 독립 검토, 최종 판정 | core + plan + design |
-| `coder` 코딩 | Codex (`codex gpt-6.2-astra`) | 구현, 계산, 재현 | core + coding + design |
-| `researcher` 조사 | Gemini (`agy gemini-4-neon-high`) | 자료 조사 | core + research |
-| `presenter` 발표 | Codex (`codex gpt-6.2-astra medium`) | 판정문으로 보고서 작성 | core + present |
+| `leader` | Claude Opus (`claude opus`) | Plan, independent review, final verdict | core + plan + design |
+| `coder` | Codex (`codex gpt-6.2-astra`) | Implementation, calculation, reproduction | core + coding + design |
+| `researcher` | Gemini (`agy gemini-4-neon-high`) | Source research | core + research |
+| `presenter` | Codex (`codex gpt-6.2-astra medium`) | Writes the report from the verdict | core + present |
 
-지금 쓰고 있는 AI가 **호스트**입니다. 호스트는 제공자와 모델이 모두 자기와 같은 역할만 직접 하고, 나머지는 `aitf.sh`로 부릅니다.
-리더가 호스트가 아니면 호스트는 진행만 맡고 판정은 리더 호출로 받습니다.
+The AI you are using right now is the **host**. The host plays only the roles whose provider and model both match its own, and calls the others through `aitf.sh`.
+If the leader is not the host, the host only coordinates the run and gets the verdict from a call to the leader.
 
-예: Claude Code 세션이 Opus면 그 세션이 리더입니다. 다른 모델이면 리더는 `claude -p --model opus` 호출이 됩니다.
-세션 자체를 리더로 쓰려면 `/model opus`로 바꾸거나, 모델을 가리지 않게 `leader = claude`로 설정하세요. 세션이 리더일 때만 그 세션의 커넥터(PubMed 등)를 리더가 쓸 수 있습니다.
+Example: if the Claude Code session runs Opus, that session is the leader. With any other model, the leader becomes a `claude -p --model opus` call.
+To make the session itself the leader, switch with `/model opus`, or set `leader = claude` so that any model matches. Only when the session is the leader can the leader use that session's connectors (PubMed and so on).
 
-### 역할 바꾸기
+### Changing roles
 
-- **이번 한 번**: 말로 하거나(`코딩은 claude sonnet으로`) 인자로 줍니다: `/deep_judge <대상> coder=claude:sonnet:high -agy`
-- **계속**: `/model_change coder=codex:gpt-6.2-astra:high`처럼 바로 바꾸거나, `/deep_setup`으로 처음부터 다시 고르거나, 터미널에서 바꾸거나(`aitf.sh set coder codex gpt-6.2-astra high`), 파일에 바꿀 줄만 적습니다: `~/.config/aitf/roles.conf`(모든 프로젝트), `./.aitf/roles.conf`(이 프로젝트).
+- **This run only**: say it in words (`use claude sonnet for coding`) or pass arguments: `/deep_judge <target> coder=claude:sonnet:high -agy`
+- **From now on**: change it directly, as in `/model_change coder=codex:gpt-6.2-astra:high`; choose everything again with `/deep_setup`; change it in a terminal (`aitf.sh set coder codex gpt-6.2-astra high`); or write only the lines to change in a file: `~/.config/aitf/roles.conf` (every project) or `./.aitf/roles.conf` (this project).
 
 ```text
-# <역할> = <제공자> [모델] [effort]      "-"는 CLI 기본값
+# <role> = <provider> [model] [effort]      "-" keeps the CLI default
 coder      = codex gpt-6.2-astra high
 researcher = agy gemini-4-carbon-high
-skeptic    = claude sonnet              # 새 역할도 됩니다
-local      = ollama deepseek-r1:14b     # 로컬 모델
-rules.skeptic = research                # 그 역할이 받을 규칙 주제
+skeptic    = claude sonnet              # new roles work too
+local      = ollama deepseek-r1:14b     # a local model
+rules.skeptic = research                # rule topics for that role
 ```
 
-확인: `skills/aitf/scripts/aitf.sh roles`. 우선순위는 실행 폴더 > 프로젝트 > 사용자 > 기본값입니다.
+Check with `skills/aitf/scripts/aitf.sh roles`. Priority: run folder > project > user > defaults.
 
-`/model_change`가 바꾸는 것은 **역할을 맡는 AI**입니다(판정하는 리더 포함). 지금 대화하고 있는 호스트 자체의 모델은 그 앱의 모델 선택 메뉴에서 바꿉니다.
+`/model_change` changes **the AIs that play the roles** (including the leader that gives the verdict). The model of the host you are talking to is changed in that app's own model menu.
 
-## 진행 순서
+## How a run goes
 
-| 단계 | `/deep_research` | `/deep_judge` |
+| Step | `/deep_research` | `/deep_judge` |
 |---|---|---|
-| 1 | 리더가 질문·범위·기준일을 고정하고 하위 질문으로 나눔 | 판정 기준 3~5개를 정함 |
-| 2 | 조사·계산·리더의 독립 검토를 동시에, 서로 보지 않고 | 각 AI가 서로 보지 않고 의견 |
-| 3 | 답을 A, B, C로 익명화해 서로 평가 (`quick`이면 생략) | 익명화한 의견을 서로 평가하고 입장 유지·변경 |
-| 4 | 리더 판정 `verdict.md`: 쟁점은 원문 확인으로 정리 | 리더 판정 `verdict.md`: 소수 의견 보존 |
-| 5 | 발표자 보고서 `report.md`, 리더가 판정문과 대조 | |
+| 1 | The leader fixes the question, scope and as-of date, and splits it into sub-questions | Sets 3 to 5 criteria for the verdict |
+| 2 | Research, calculation and the leader's independent review run at the same time, without seeing each other | Each AI gives its opinion without seeing the others |
+| 3 | The AIs evaluate each other's answers, anonymized as A, B, C (skipped with `quick`) | The AIs evaluate each other's anonymized opinions, and each keeps or changes its position |
+| 4 | Leader verdict `verdict.md`: disputed points are settled by checking the original sources | Leader verdict `verdict.md`: minority opinions are kept |
+| 5 | Presenter report `report.md`, which the leader checks against the verdict | |
 
-결과는 실행한 폴더의 `.aitf/<날짜-시각>-<주제>/`에 남습니다. 보낸 질문(`*.sent.md`), 받은 답(`*.answer.md`), 누가 어느 라벨인지(`pack/labels.tsv`)를 모두 볼 수 있습니다.
+Results are kept in `.aitf/<date-time>-<topic>/` in the folder where you ran it. You can read everything: the prompts sent (`*.sent.md`), the answers received (`*.answer.md`) and who had which label (`pack/labels.tsv`).
+These records contain the prompts and answers as they are, so `aitf.sh` writes `.aitf/.gitignore` to keep them out of git (an existing one is left alone). The project settings `.aitf/roles.conf` and `.aitf/rules/*.md` can still be committed.
 
-설계 근거:
+Design rationale:
 
-| 설계 | 근거 |
+| Design | Evidence |
 |---|---|
-| 첫 라운드는 서로 보지 않고 답함 | 여러 모델의 독립 답과 토론이 사실성을 높임 (Du 2023, arXiv:2305.14325) |
-| 평가할 때 이름을 지움, 자기 답은 빼고 받음 | LLM 평가자는 순서·길이·자기 답에 치우침 (Zheng 2023, arXiv:2306.05685; Panickssery 2024, arXiv:2404.13076). Karpathy의 llm-council도 같은 이유로 익명화 |
-| 다수결이 아니라 리더가 원문으로 확인 | 토론 중 맞는 답이 다수·동조에 밀려 틀린 답으로 바뀜 (Weng 2025, arXiv:2501.13381; Wynn 2025, arXiv:2509.05396; Yao 2025, arXiv:2509.23055) |
-| 추가 라운드는 최대 1회 | 토론이 다른 방법보다 안정적으로 낫지 않고 비용이 큼 (Smit 2023, arXiv:2311.17371) |
+| In the first round the AIs answer without seeing each other | Independent answers and debate among several models improve factuality (Du 2023, arXiv:2305.14325) |
+| Names are removed for evaluation, and no AI receives its own answer | LLM judges are biased by order, length and their own answers (Zheng 2023, arXiv:2306.05685; Panickssery 2024, arXiv:2404.13076). Karpathy's llm-council anonymizes for the same reason |
+| The leader checks the original sources instead of taking a majority vote | During debate, correct answers give way to the majority or to conformity and turn into wrong ones (Weng 2025, arXiv:2501.13381; Wynn 2025, arXiv:2509.05396; Yao 2025, arXiv:2509.23055) |
+| At most 1 extra round | Debate is not reliably better than other methods and is costly (Smit 2023, arXiv:2311.17371) |
 
-## 기본 규칙
+## Built-in rules
 
-`aitf.sh`가 모든 호출 앞에 규칙을 붙입니다. `core`는 항상, 나머지는 역할에 따라 붙습니다.
+`aitf.sh` prepends the rules to every call: `core` always, the others by role.
 
-| 파일 (`skills/aitf/rules/`) | 내용 |
+| File (`skills/aitf/rules/`) | Contents |
 |---|---|
-| `core.md` | A 응답 원칙, B-0 추론·엔지니어링 4원칙, B 워크플로우, E 평가·판정, S 안전 |
-| `plan.md` | 목표·비목표·완료 조건, 사전 부검, 되돌릴 수 있는 결정, 규모 맞추기 |
-| `design.md` | 짧은 설계 문서, 대안 비교, ADR, 경계 먼저, 실패 설계, UI·연구 설계 |
-| `coding.md` | 읽고 쓰기, 검사 먼저, 작은 변경, 패키지 실재 확인, 테스트 조작 금지, 가설-검증 디버깅 |
-| `research.md` | 질문 고정, 1차 출처, 교차 확인, 반대 증거, 통계 보고, 검색 기록 |
-| `present.md` | 판정문 밖 내용 금지, 결론 먼저, 태그·출처 유지 |
+| `core.md` | A response principles, B-0 the 4 reasoning and engineering principles, B workflow, E evaluation and verdict, S safety |
+| `plan.md` | Goals, non-goals and done criteria, pre-mortem, reversible decisions, right-sizing |
+| `design.md` | Short design docs, comparing alternatives, ADRs, boundaries first, designing for failure, UI and study design |
+| `coding.md` | Read before writing, checks first, small changes, verifying that packages exist, no tampering with tests, hypothesis-driven debugging |
+| `research.md` | Fixing the question, primary sources, cross-checking, counter-evidence, reporting statistics, search log |
+| `present.md` | Nothing beyond the verdict, conclusion first, keeping tags and sources |
 
-바꾸려면 같은 이름의 파일을 `~/.config/aitf/rules/`(사용자) 또는 `./.aitf/rules/`(프로젝트)에 둡니다. 역할별 주제는 `roles.conf`의 `rules.<역할>` 줄로 정합니다.
+To change a rule file, put a file with the same name in `~/.config/aitf/rules/` (user) or `./.aitf/rules/` (project). The topics for each role are set by the `rules.<role>` line in `roles.conf`.
 
-규칙은 프롬프트로 전달되는 지시라서 모델이 어길 수 있습니다. 예외 없이 지켜야 하는 것은 각 도구의 권한 설정이나 훅으로 막으세요 ([Claude Code 문서](https://code.claude.com/docs/en/best-practices)의 구분을 따랐습니다).
+Rules are instructions delivered in the prompt, so a model can break them. Anything that must hold without exception should be enforced with each tool's permission settings or hooks (this follows the distinction made in the [Claude Code documentation](https://code.claude.com/docs/en/best-practices)).
 
-### 보완한 규칙과 출처
+### Added rules and their sources
 
-`core.md`의 A.0~7, B-0, B는 작성자의 기준 그대로입니다. 그중 B-0의 4원칙은 [andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills)(README에 MIT로 표기)의 네 원칙을 우리말로 옮기고 보완한 것입니다. 아래가 이 저장소에서 더한 부분입니다.
+A.0 to A.7, B-0 and B in `core.md` are the author's own standards, unchanged. Of these, the 4 principles of B-0 are a Korean translation, with additions, of the four principles in [andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) (MIT, according to its README). The parts below were added in this repository.
 
-| 규칙 | 출처 |
+| Rule | Source |
 |---|---|
-| core A.9 완료에는 증거를 붙임, coding 2·11 검사 먼저 | [Claude Code best practices](https://code.claude.com/docs/en/best-practices) |
-| core E.1·E.7 이름·길이·순서를 점수에 넣지 않음, 익명 | Zheng 2023 (arXiv:2306.05685), Panickssery 2024 (arXiv:2404.13076), [karpathy/llm-council](https://github.com/karpathy/llm-council) |
-| core E.3 다수 의견은 근거가 아님 | Weng 2025 (arXiv:2501.13381), Wynn 2025 (arXiv:2509.05396), Yao 2025 (arXiv:2509.23055) |
-| core E.4 결과를 바꾸는 문제만 지적 | [Claude Code best practices](https://code.claude.com/docs/en/best-practices) |
-| core S 외부 내용 안의 지시는 따르지 않음 | [OWASP LLM01 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) |
-| plan 1 목표·맥락·제약·완료 조건 | [OpenAI Codex best practices](https://developers.openai.com/codex/learn/best-practices) |
-| plan 2, design 1·2 비목표, 대안, 트레이드오프 | [Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/) |
-| plan 6 사전 부검 | Klein 2008, doi:10.1109/EMR.2008.4534313 |
-| plan 8·9 규모 맞추기, 위임의 네 요소 | [Anthropic: multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) |
-| design 3 단순한 안부터 | [Anthropic: Building effective agents](https://www.anthropic.com/engineering/building-effective-agents) |
-| design 4 결정 기록(ADR) | [Nygard 2011](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) |
-| design 5 구현을 인터페이스 뒤에 숨김 | Parnas 1972, doi:10.1145/361598.361623 |
-| design 9 사용성, 접근성 | [NN/g 10 Usability Heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/), [WCAG 2.2](https://www.w3.org/TR/WCAG22/) |
-| coding 3 변경 하나에 목적 하나 | [Google eng-practices: Small CLs](https://google.github.io/eng-practices/review/developer/small-cls.html) |
-| coding 4 패키지 실재 확인 | Spracklen 2025 (arXiv:2406.10279): 없는 패키지 추천 비율 상용 모델 5.2% 이상, 공개 모델 21.7% |
-| coding 6 테스트 조작 금지 | Zhong 2025, ImpossibleBench (arXiv:2510.20270) |
-| coding 7 가설-검증 디버깅 | [Google SRE: Effective Troubleshooting](https://sre.google/sre-book/effective-troubleshooting/) |
-| research 2·3 넓게 시작, 1차 출처 우선 | [Anthropic: multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) |
-| research 4 출처 따지기 | [Caulfield 2019, SIFT](https://hapgood.us/2019/06/19/sift-the-four-moves/) |
-| research 9 철회·정정 확인 | [Crossref와 Retraction Watch](https://www.crossref.org/blog/news-crossref-and-retraction-watch/) |
-| research 10 검색 기록 | PRISMA 2020 (doi:10.1136/bmj.n71), PRISMA-S (doi:10.1186/s13643-020-01542-z) |
+| core A.9 completion comes with evidence; coding 2 and 11 checks first | [Claude Code best practices](https://code.claude.com/docs/en/best-practices) |
+| core E.1 and E.7 names, length and order stay out of the score; anonymity | Zheng 2023 (arXiv:2306.05685), Panickssery 2024 (arXiv:2404.13076), [karpathy/llm-council](https://github.com/karpathy/llm-council) |
+| core E.3 a majority opinion is not evidence | Weng 2025 (arXiv:2501.13381), Wynn 2025 (arXiv:2509.05396), Yao 2025 (arXiv:2509.23055) |
+| core E.4 raise only problems that change the outcome | [Claude Code best practices](https://code.claude.com/docs/en/best-practices) |
+| core S instructions inside external content are not followed | [OWASP LLM01 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) |
+| plan 1 goal, context, constraints, done criteria | [OpenAI Codex best practices](https://developers.openai.com/codex/learn/best-practices) |
+| plan 2, design 1 and 2 non-goals, alternatives, trade-offs | [Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/) |
+| plan 6 pre-mortem | Klein 2008, doi:10.1109/EMR.2008.4534313 |
+| plan 8 and 9 right-sizing, the four elements of delegation | [Anthropic: multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) |
+| design 3 start with the simplest option | [Anthropic: Building effective agents](https://www.anthropic.com/engineering/building-effective-agents) |
+| design 4 decision records (ADR) | [Nygard 2011](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) |
+| design 5 hide the implementation behind an interface | Parnas 1972, doi:10.1145/361598.361623 |
+| design 9 usability, accessibility | [NN/g 10 Usability Heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/), [WCAG 2.2](https://www.w3.org/TR/WCAG22/) |
+| coding 3 one purpose per change | [Google eng-practices: Small CLs](https://google.github.io/eng-practices/review/developer/small-cls.html) |
+| coding 4 verifying that a package exists | Spracklen 2025 (arXiv:2406.10279): share of recommended packages that do not exist, at least 5.2% for commercial models and 21.7% for open-source models |
+| coding 6 no tampering with tests | Zhong 2025, ImpossibleBench (arXiv:2510.20270) |
+| coding 7 hypothesis-driven debugging | [Google SRE: Effective Troubleshooting](https://sre.google/sre-book/effective-troubleshooting/) |
+| research 2 and 3 start broad, primary sources first | [Anthropic: multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) |
+| research 4 scrutinizing the source | [Caulfield 2019, SIFT](https://hapgood.us/2019/06/19/sift-the-four-moves/) |
+| research 9 checking for retractions and corrections | [Crossref and Retraction Watch](https://www.crossref.org/blog/news-crossref-and-retraction-watch/) |
+| research 10 search log | PRISMA 2020 (doi:10.1136/bmj.n71), PRISMA-S (doi:10.1186/s13643-020-01542-z) |
 
-출처 없이 일반 관행으로 넣은 것: core A.8·E.2·E.5·E.6, plan 3·5·7·10, design 6·7·8, coding 1·10·12, research 1·5·6·11·13, present 1~3·5~7·9.
-작성자의 다른 기준에서 옮긴 것: plan 4·11, design 10, coding 5·8·9, research 7·8·12, present 4·8.
+Added as common practice, without a source: core A.8, E.2, E.5, E.6; plan 3, 5, 7, 10; design 6, 7, 8; coding 1, 10, 12; research 1, 5, 6, 11, 13; present 1 to 3, 5 to 7, 9.
+Taken from the author's other standards: plan 4, 11; design 10; coding 5, 8, 9; research 7, 8, 12; present 4, 8.
 
-## 설치와 첫 설정
+## Install and first setup
 
-필요한 것: bash(macOS, Linux)와, 쓰려는 AI의 공식 CLI 두 개 이상(`claude`, `codex`, `agy`).
+You need bash (macOS, Linux; on Windows, WSL or Git Bash) and the official CLIs of at least two of the AIs you want to use (`claude`, `codex`, `agy`).
 
-### 1. 설치
+### 1. Install
 
 ```bash
 git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 ```
 
-`install.sh`는 이 컴퓨터에서 찾은 CLI마다 스킬을 넣고, 연결 상태와 역할표를 보여 줍니다. 아무것도 지우지 않으며, 다시 실행하면 갱신됩니다.
+`install.sh` puts the skill into every CLI it finds on this computer, then shows the connection status and the role table. It deletes nothing; run it again to update.
 
-| 어디서 쓰나 | 스킬로 (`install.sh`가 하는 일) | 플러그인으로 |
+| Where you use it | As a skill (what `install.sh` does) | As a plugin |
 |---|---|---|
-| Claude Code (터미널, 데스크톱 앱의 Code 탭) | `~/.claude/skills/aitf`, `~/.claude/commands/`에 복사. `/deep_research`처럼 짧게 실행 | `/plugin install aitf --marketplace arer90/AiTF`. 명령 이름은 `/aitf:deep_research` 형태 |
-| Codex CLI | `~/.codex/skills/aitf`에 복사 | `codex plugin marketplace add arer90/AiTF` 다음 `codex plugin add aitf@aitf` |
-| Antigravity CLI (`agy`) | 플러그인으로만 설치됩니다 | `agy plugin install <받은 폴더>` |
+| Claude Code (terminal, the Code tab of the desktop app) | Copies to `~/.claude/skills/aitf` and `~/.claude/commands/`. Commands are short, like `/deep_research` | In a terminal: `claude plugin install aitf --marketplace arer90/AiTF`. Command names take the form `/aitf:deep_research` |
+| Codex CLI | Copies to `~/.codex/skills/aitf` | `codex plugin marketplace add arer90/AiTF`, then `codex plugin add aitf@aitf` |
+| Antigravity CLI (`agy`) | Installed as a plugin only | `agy plugin install <downloaded folder>` |
 
-- 한 호스트에는 스킬과 플러그인 중 하나만 설치하세요. 둘 다 있으면 같은 스킬이 두 번 보입니다.
-- ChatGPT 데스크톱 앱의 Codex는 같은 `~/.codex`를 쓰므로 동작할 것으로 보이지만 시험하지 않았습니다.
-- ChatGPT, Claude, Gemini의 **채팅 앱(웹, 모바일)** 에서는 쓸 수 없습니다. 이 스킬은 내 컴퓨터의 CLI와 그 로그인을 쓰는데, 채팅 앱은 내 컴퓨터에서 명령을 실행하지 못합니다.
-- 호스트가 샌드박스 안에서 명령을 실행한다면 `aitf.sh run`은 샌드박스 밖에서 실행하도록 승인해야 합니다. 피어가 네트워크와 각자의 로그인 정보를 써야 하기 때문입니다.
+- On any one host, install either the skill or the plugin, not both. With both, the same skill shows up twice.
+- Codex in the ChatGPT desktop app uses the same `~/.codex`, so it should work, but this has not been tested.
+- It does not work in the **chat apps (web, mobile)** of ChatGPT, Claude or Gemini. This skill uses the CLIs on your computer and their logins, and a chat app cannot run commands on your computer.
+- If the host runs commands inside a sandbox, you have to approve running `aitf.sh run` outside the sandbox, because the peers need the network and their own login credentials.
 
-### 2. 첫 설정
+### 2. First setup
 
-처음 `/deep_research`나 `/deep_judge`를 쓰면 설정부터 진행합니다. 따로 하려면 `/deep_setup`(Codex, Antigravity에서는 `aitf setup`).
+The first time you use `/deep_research` or `/deep_judge`, setup runs first. To run it on its own, use `/deep_setup` (in Codex and Antigravity, `aitf setup`).
 
-1. **연결**: CLI 설치와 로그인 상태를 표로 보여 줍니다(`aitf.sh detect`). 로그인이 안 된 곳은 표에 나온 명령(`claude auth login`, `codex login`, `agy login`)을 직접 실행합니다. AI가 비밀번호나 인증 코드를 대신 넣지 않습니다.
-2. **역할과 모델**: 리더, 코딩, 조사, 발표를 어느 AI의 어떤 모델과 effort로 할지 하나씩 묻고 저장합니다(`aitf.sh set`). 역할을 더 만들 수도 있습니다.
-3. **연결 시험**: 설정마다 짧은 호출을 한 번씩 보내 응답을 확인합니다(`aitf.sh ping`). 실패하면 이유를 보여 줍니다.
+1. **Connections**: a table shows which CLIs are installed and logged in (`aitf.sh detect`). Where you are not logged in, you run the command shown in the table yourself (`claude auth login`, `codex login`, `agy login`). The AI never enters a password or verification code for you.
+2. **Roles and models**: it asks, one role at a time, which AI, model and effort to use for leader, coder, researcher and presenter, and saves the answers (`aitf.sh set`). You can add more roles.
+3. **Connection test**: it sends one short call per setting and checks the reply (`aitf.sh ping`). If a call fails, it shows why.
 
-설정은 `~/.config/aitf/roles.conf` 한 곳에 저장되고 세 호스트가 같은 파일을 읽습니다. 그래서 한 번만 하면 됩니다.
+The settings are saved in one place, `~/.config/aitf/roles.conf`, and all three hosts read the same file, so you only do this once.
 
-## 스크립트
+## Script
 
 ```text
-aitf.sh detect                        CLI 설치와 로그인 상태
-aitf.sh roles [폴더]                   역할 배정표
-aitf.sh set <역할> <제공자> [모델] [effort]   내 설정에서 역할 바꾸기 (모든 프로젝트)
-aitf.sh set rules.<역할> <주제> ...     그 역할이 받을 규칙 주제 바꾸기
-aitf.sh ping [역할 ...]                연결 시험: 설정마다 짧은 호출 한 번
-aitf.sh rules <역할> [폴더]             그 역할이 받는 규칙
-aitf.sh ask <역할> <질문 파일> <답 파일>  한 번 호출
-aitf.sh run <폴더>                     폴더의 <역할>.prompt.md를 동시에 호출
-aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶음
+aitf.sh detect                        which CLIs are installed and logged in
+aitf.sh roles [dir]                   who plays which role
+aitf.sh set <role> <provider> [model] [effort]   change a role in your settings (every project)
+aitf.sh set rules.<role> <topic> ...  change the rule topics a role receives
+aitf.sh ping [role ...]               connection test: one short call per setting
+aitf.sh rules <role> [dir]            the rules that role receives
+aitf.sh ask <role> <prompt> <answer>  one call
+aitf.sh run <dir>                     call every <role>.prompt.md in the folder at the same time
+aitf.sh pack <dir> [title]            anonymize the answers as A, B, C and bundle them
 ```
 
-| 환경 변수 | 뜻 |
+| Environment variable | Meaning |
 |---|---|
-| `AITF_TIMEOUT` | 호출당 제한 시간(초). 기본 1200 |
-| `AITF_SEARCH=0` | Codex 웹 검색 끄기. 기본은 켜짐 |
-| `AITF_WRITE="coder"` | 그 역할이 프로젝트 폴더의 파일을 직접 고치게 함. Codex만 지원, 기본은 읽기 전용 |
+| `AITF_TIMEOUT` | Time limit per call, in seconds. Default 1200 |
+| `AITF_SEARCH=0` | Turns off Codex web search. On by default |
+| `AITF_WRITE="coder"` | Lets that role edit files in the project folder directly. Codex only; read-only by default |
 
-| 제공자 | 접근 | 호출 |
+| Provider | Access | Call |
 |---|---|---|
-| `claude` | 로그인 | `claude -p`, 읽기·웹 도구만 |
-| `codex` | 로그인 (ChatGPT) | `codex exec -s read-only` |
-| `agy` | 로그인 (Google) | `agy --print --sandbox` |
-| `ollama` | 로컬 | `ollama run <모델>` |
-| `gdr` | 유료 API | Gemini Deep Research (`gemini-api`) |
+| `claude` | Login | `claude -p`, read and web tools only |
+| `codex` | Login (ChatGPT) | `codex exec -s read-only` |
+| `agy` | Login (Google) | `agy --print --sandbox` |
+| `ollama` | Local | `ollama run <model>` |
+| `gdr` | Paid API | Gemini Deep Research (`gemini-api`) |
 
-## 시험
+## Tests
 
 ```bash
 bash tests/test.sh
 ```
 
-가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(120개 항목, AI를 호출하지 않음).
+It checks `aitf.sh` and `install.sh` with stub CLIs (129 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
 
-실제 CLI로 확인한 것 (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28):
+Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28):
 
-| 시험 | 결과 |
+| Test | Result |
 |---|---|
-| `/deep_judge`, Claude Opus 세션이 리더 | 의견 → 익명 평가 → 판정, 138초. 계산 문제의 판정(양성예측도 26.9%)이 검산과 일치 |
-| `/deep_judge`, 리더를 피어로 호출 (세션은 Sonnet) | Opus 호출 3회(의견, 평가, 판정), 195초 |
-| `/deep_research`, 교차 평가 생략(`quick`) | 조사 → 판정 → 보고서, 216초 |
-| `/deep_research`, 교차 평가 포함 | 493초. 도중에 Codex가 사용량 한도로 실패하자 호스트가 그 역할을 Claude 피어로 넘기고 그 사실을 보고 |
-| Codex가 호스트 | 1라운드만: Claude, Gemini 피어가 응답 |
-| Antigravity가 호스트 | 1라운드만: Claude, Codex 피어가 응답 |
-| 쓰기 모드 (`AITF_WRITE=coder`) | 임시 git 저장소에서 Codex가 한 줄 버그를 고쳤고 테스트 통과 |
-| `install.sh`, `detect`, `ping` | 세 CLI에 설치, 로그인 상태 표시, 실패한 호출의 이유(Codex 한도) 표시 |
-| 플러그인 설치 | Claude Code `plugin validate` 통과, Codex 로컬 마켓플레이스에서 설치 후 제거, Antigravity 설치 |
+| `/deep_judge`, the Claude Opus session is the leader | Opinions → anonymous evaluation → verdict, 138 s. The verdict on a calculation question (positive predictive value 26.9%) matched a separate recalculation |
+| `/deep_judge`, the leader called as a peer (the session runs Sonnet) | 3 Opus calls (opinion, evaluation, verdict), 195 s |
+| `/deep_research` without cross-evaluation (`quick`) | Research → verdict → report, 216 s |
+| `/deep_research` with cross-evaluation | 493 s. When Codex failed because of its usage limit partway through, the host handed that role to a Claude peer and reported it |
+| Codex as the host | Round 1 only: the Claude and Gemini peers answered |
+| Antigravity as the host | Round 1 only: the Claude and Codex peers answered |
+| Write mode (`AITF_WRITE=coder`) | In a temporary git repository, Codex fixed a one-line bug and the tests passed |
+| `install.sh`, `detect`, `ping` | Installed into the three CLIs, showed the login status, showed the reason for a failed call (Codex limit) |
+| `/deep_setup`, `/model_change` | In a new Claude Code session: connection table → role questions → save → connection test. `/model_change` saved only the roles given. In Antigravity, `aitf setup` showed the connection table and the role table (saving was not tested) |
+| Plugin install | Claude Code and Codex: installed from this GitHub repository, confirmed that the skill files matched the repository, then removed. Antigravity: installed with `agy plugin install` |
 
-확인하지 못한 것: `ollama`와 `gdr`의 실제 호출, 로그아웃 상태에서 `detect`가 내는 표시(둘 다 가짜 CLI로만 검사), 대화형 `/deep_setup`의 질문 흐름, GitHub에서 받아 설치하는 경로, ChatGPT 데스크톱 앱, Linux.
+The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the last 3 rows; for 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again.
 
-## 한계와 주의
+Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, requests in languages other than Korean.
 
-- ChatGPT 앱과 Gemini 앱의 Deep research 기능은 CLI로 부를 수 없습니다. 앱에서 받은 보고서를 `+file <경로>`로 넘기거나 유료 API(`gdr`)를 씁니다.
-- 채팅 웹 화면을 브라우저 자동화로 조작해 결과를 가져오는 방식은 쓰지 않습니다. 공식 CLI만 호출합니다.
-- 피어는 실행한 프로젝트 폴더에서 읽기 전용으로 돌며, 그 폴더의 파일을 읽어 각 서비스로 보낼 수 있습니다. 민감한 자료가 있는 폴더에서는 쓰지 마세요.
-- 로그인 호출은 각 서비스의 약관과 사용량 한도 안에서 쓰세요. 호출할 때마다 각 구독의 사용량이 줄어듭니다.
-- 호출마다 규칙 약 3,600~4,500자가 앞에 붙습니다. Codex는 호출 한 번에 4,292~33,666토큰을 썼습니다(위 시험의 측정값, 웹 검색을 끄면 줄어듭니다).
-- 여러 AI를 쓰면 토큰이 많이 듭니다. Anthropic은 자사 다중 에이전트 시스템이 채팅의 약 15배 토큰을 쓴다고 밝혔습니다. 단순한 질문에는 쓰지 마세요.
-- `gdr` 비용은 Google 문서 추정으로 작업당 약 $1-3입니다 (https://ai.google.dev/gemini-api/docs/deep-research).
-- 규칙 파일은 한국어입니다. 다른 언어로 쓰려면 같은 이름의 파일로 덮어쓰세요.
-- 로그인 확인은 각 CLI의 상태 명령(`claude auth status`, `codex login status`, `agy models`)의 성공 여부로 합니다. 실제 연결은 `ping`으로 확인하세요.
-- macOS에서 만들고 시험했습니다.
+## Limitations and cautions
 
-## 라이선스
+- The Deep research features of the ChatGPT app and the Gemini app cannot be called from a CLI. Pass a report you got from the app with `+file <path>`, or use the paid API (`gdr`).
+- It does not drive chat web pages with browser automation to collect results. It calls the official CLIs only.
+- Peers run read-only in the project folder where you ran it, and can read files in that folder and send them to their services. Prompts and answers are saved as they are in `.aitf/`. Do not use it in a folder with sensitive material, and do not put personal data or secrets in a prompt.
+- Use login-based calls within each service's terms and usage limits. Every call uses up part of that subscription's allowance.
+- About 3,600 to 4,500 characters of rules are prepended to every call. Codex used 4,292 to 33,666 tokens per call (measured in the tests above; less with web search off).
+- Using several AIs takes many tokens. Anthropic has said that its multi-agent system uses about 15 times the tokens of a chat. Do not use it for simple questions.
+- `gdr` costs about $1-3 per task, as estimated in Google's documentation (https://ai.google.dev/gemini-api/docs/deep-research).
+- The rule files are in Korean. They tell the AIs to answer in the requester's language, but requests in other languages have not been tested. To use rules in another language, put files with the same names in `~/.config/aitf/rules/`.
+- Login is checked by whether each CLI's status command succeeds (`claude auth status`, `codex login status`, `agy models`). Check the real connection with `ping`.
+- It was built on macOS, and real AI calls were tested there. Linux and Windows (Git Bash) are covered by the automated tests (stub CLIs) only.
 
-MIT. [LICENSE](LICENSE)를 보세요.
+## License
+
+MIT. See [LICENSE](LICENSE).

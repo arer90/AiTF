@@ -1,6 +1,6 @@
 {
   "name": "aitf",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "AiTF (AI Task Force): Claude, Codex and Antigravity as leader, coder, researcher and presenter. Parallel calls through their login-based CLIs, anonymous cross-evaluation, one leader verdict.",
   "skills": "./skills/"
 }

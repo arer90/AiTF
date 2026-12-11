@@ -301,5 +301,40 @@ ok "install: Antigravity plugin" arg nomark install
 ok "install: shows the connections" row "$out" '^claude +found +ok'
 ok "install: points to setup" row "$out" 'deep_setup'
 
+# 14. run output inside a project's .aitf stays out of git; its settings can still be committed
+G="$T/proj3"
+mkdir -p "$G/.aitf/rules"
+git -C "$G" init -q 2>/dev/null
+echo "coder = claude haiku" >"$G/.aitf/roles.conf"
+echo "PROJ3-CORE" >"$G/.aitf/rules/core.md"
+prompts "$G/.aitf/run1/r1" coder
+"$SH" run "$G/.aitf/run1/r1" >/dev/null
+"$SH" pack "$G/.aitf/run1/r1" >/dev/null
+st=$(git -C "$G" status --porcelain --untracked-files=all)
+ok "private: .aitf gets a .gitignore" [ -f "$G/.aitf/.gitignore" ]
+ok "private: prompts and answers are ignored by git" no row "$st" 'run1'
+ok "private: roles.conf can still be committed" row "$st" '\.aitf/roles\.conf$'
+ok "private: rule files can still be committed" row "$st" '\.aitf/rules/core\.md$'
+echo "mine" >"$G/.aitf/.gitignore"
+"$SH" run "$G/.aitf/run1/r1" >/dev/null
+ok "private: an existing .gitignore is left alone" [ "$(cat "$G/.aitf/.gitignore")" = mine ]
+rm -f "$G/.aitf/.gitignore"
+"$SH" pack "$G/.aitf/run1/r1" >/dev/null
+ok "private: pack alone writes it too" [ -f "$G/.aitf/.gitignore" ]
+rm -f "$G/.aitf/.gitignore"
+"$SH" ask coder "$G/.aitf/run1/r1/coder.prompt.md" "$G/.aitf/run1/r1/again.answer.md"
+ok "private: ask alone writes it too" [ -f "$G/.aitf/.gitignore" ]
+ok "private: no .gitignore outside a .aitf directory" [ -z "$(find "$T/proj" "$T/empty" "$T/elsewhere" -name .gitignore)" ]
+
+# 15. nothing personal in the shipped files: e-mail addresses, home directories, session ids, keys
+REPO=$(cd "$(dirname "$SH")/../../.." && pwd)
+pat='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}'
+pat="$pat"'|/(Users|home)/[A-Za-z0-9._-]+/|/private/(tmp|var)/[A-Za-z0-9]|[A-Z]:\\Users\\'
+pat="$pat"'|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+pat="$pat"'|(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}'
+pat="$pat"'|AIza[0-9A-Za-z_-]{30,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY'
+hits=$(cd "$REPO" && grep -rIlE --exclude-dir=.git --exclude-dir=.aitf -- "$pat" . | tr '\n' ' ')
+ok "privacy: no e-mail address, home directory, session id or key in the shipped files: $hits" [ -z "$hits" ]
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
