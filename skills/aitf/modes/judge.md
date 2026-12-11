@@ -45,6 +45,6 @@ Write your own round-2 evaluation before you read the others, and open `pack/lab
 
 One extra round at most, and only when a dispute decides the ruling: put one targeted question to the AI that can supply the missing evidence, with `aitf.sh ask <role> <prompt-file> <answer-file>`.
 
-**If the leader is a peer**: run `aitf.sh pack <run-dir>/r2-exchange Evaluation`, then send `r3-verdict/leader.prompt.md` with `@include ../r1-opinion/pack/all.md` and `@include ../r2-exchange/pack/all.md`. Ask for the sections above, using labels only. Save the answer as `verdict.md` and append both `labels.tsv` tables so the names are known.
+**If the leader is a peer**: run `aitf.sh pack <run-dir>/r2-exchange Evaluation`, then send `r3-verdict/leader.prompt.md` with `@include ../r1-opinion/pack/all.md` and `@include ../r2-exchange/pack/all.md`. Ask for the sections above, using labels only, and say that a label names the same AI in both packs: Evaluation A was written by the author of Answer A. Save the answer as `verdict.md` and append both `labels.tsv` tables so the names are known.
 
 Tell the user the ruling in at most five lines, then the dissent, the score table and the path of `verdict.md`. A follow-up question to one AI goes through `aitf.sh ask`.

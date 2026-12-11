@@ -22,7 +22,7 @@ Codex와 Antigravity에서는 `aitf` 스킬을 이름으로 부릅니다. 예: `
 | 역할 | 기본 AI | 하는 일 | 받는 규칙 |
 |---|---|---|---|
 | `leader` 리더 | Claude Opus (`claude opus`) | 계획, 독립 검토, 최종 판정 | core + plan + design |
-| `coder` 코딩 | Codex (`codex gpt-6.2-astra`) | 구현, 계산, 재현 | core + coding + design |
+| `coder` 코딩 | Codex (`codex gpt-6.2-astra high`) | 구현, 계산, 재현 | core + coding + design |
 | `researcher` 조사 | Gemini (`agy gemini-4-neon-high`) | 자료 조사 | core + research |
 | `presenter` 발표 | Codex (`codex gpt-6.2-astra medium`) | 판정문으로 보고서 작성 | core + present |
 
@@ -46,7 +46,7 @@ local      = ollama deepseek-r1:14b     # 로컬 모델
 rules.skeptic = research                # 그 역할이 받을 규칙 주제
 ```
 
-확인: `skills/aitf/scripts/aitf.sh roles`. 우선순위는 실행 폴더 > 프로젝트 > 사용자 > 기본값입니다.
+확인: `skills/aitf/scripts/aitf.sh roles`. 우선순위는 실행 폴더 > 프로젝트 > 사용자 > 기본값입니다. Codex 역할에 effort를 비워 두면 effort 없이 호출됩니다. AiTF는 내 Codex `config.toml`을 읽지 않으므로 그 파일의 effort는 쓰이지 않습니다. 원하는 effort를 적어 주세요.
 
 `/model_change`가 바꾸는 것은 **역할을 맡는 AI**입니다(판정하는 리더 포함). 지금 대화하고 있는 호스트 자체의 모델은 그 앱의 모델 선택 메뉴에서 바꿉니다.
 
@@ -60,7 +60,7 @@ rules.skeptic = research                # 그 역할이 받을 규칙 주제
 | 4 | 리더 판정 `verdict.md`: 쟁점은 원문 확인으로 정리 | 리더 판정 `verdict.md`: 소수 의견 보존 |
 | 5 | 발표자 보고서 `report.md`, 리더가 판정문과 대조 | |
 
-결과는 실행한 폴더의 `.aitf/<날짜-시각>-<주제>/`에 남습니다. 보낸 질문(`*.sent.md`), 받은 답(`*.answer.md`), 누가 어느 라벨인지(`pack/labels.tsv`)를 모두 볼 수 있습니다.
+결과는 실행한 폴더의 `.aitf/<날짜-시각>-<주제>/`에 남습니다. 보낸 질문(`*.sent.md`), 받은 답(`*.answer.md`), 누가 어느 라벨인지(`pack/labels.tsv`)를 모두 볼 수 있습니다. 한 실행 안에서는 라운드가 바뀌어도 같은 AI가 같은 라벨을 받습니다. 답에 프로젝트 폴더의 절대 경로가 있으면 다른 AI에게 넘기는 파일에는 `./`로 바꿔 넣고, 답 파일 자체는 그대로 둡니다.
 이 기록에는 질문과 답이 그대로 들어 있어서, `aitf.sh`가 `.aitf/.gitignore`를 만들어 git에 올라가지 않게 합니다(이미 있으면 그대로 둡니다). 프로젝트 설정인 `.aitf/roles.conf`와 `.aitf/rules/*.md`는 커밋할 수 있습니다.
 
 설계 근거:
@@ -201,9 +201,9 @@ aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶�
 bash tests/test.sh
 ```
 
-가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(154개 항목, AI를 호출하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
+가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(167개 항목, AI를 호출하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
 
-실제 CLI로 확인한 것 (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, 0.2.2 줄은 1.5.29):
+실제 CLI로 확인한 것 (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, 0.2.2 줄부터는 1.5.29):
 
 | 시험 | 결과 |
 |---|---|
@@ -219,8 +219,10 @@ bash tests/test.sh
 | 플러그인 설치 | Claude Code와 Codex: 이 GitHub 저장소에서 설치해 스킬 파일이 저장소와 같은지 확인한 뒤 제거. Antigravity: `agy plugin install`로 설치 |
 | 피어가 닿는 범위 (0.2.2) | 표식 파일을 둔 시험 폴더에서: Claude 피어는 폴더 안 파일을 읽었고, 폴더 밖 파일(임시 폴더 경로, 홈 폴더 아래 경로, 심볼릭 링크, 파일 찾기)은 거부당했으며, 웹 페이지를 열었음. Antigravity 피어는 폴더 안 파일을 읽었고, 폴더 밖(같은 경로와 링크)을 읽으려 한 호출은 답 없이 끝났으며, 파일 만들기 시도 4가지(파일 도구와 셸, 폴더 안과 밖)와 셸 명령은 거부당했고, 웹 검색은 동작. Codex 피어는 폴더 안 파일과 폴더 밖 파일(임시 폴더, 홈 폴더)을 읽었고, 파일 만들기 시도(폴더 안과 밖)와 셸에서의 네트워크 요청은 거부당했으며, 웹 검색은 동작했고, MCP 도구는 하나도 나열하지 않았음(`--ignore-user-config`만 썼을 때는 플러그인과 앱의 MCP 도구가 남아 있었음). 쓰기 모드도 다시 확인 |
 | Codex 피어가 읽는 범위 (0.2.3) | 홈 폴더 아래에 둔 시험 프로젝트에서: Codex 피어는 프로젝트 안 파일을 읽고 `git log`를 실행했으며, 프로젝트 밖 파일, 그 파일을 가리키는 심볼릭 링크, 홈 폴더 목록, 임시 폴더의 파일, 프로젝트 밖 이미지(이미지 보기 도구)는 거부당했고, 파일 만들기(셸과 패치 도구)와 셸에서의 네트워크 요청도 거부당했으며, 웹 검색은 동작. Homebrew로 설치한 도구는 같은 제한에서 실행되지 않았음(AI 호출 없이 Codex 샌드박스로 확인). 쓰기 모드에서는 Codex가 파일을 고쳤고 프로젝트 밖 파일도 읽었음 |
+| 기본 역할로 `/deep_judge` 전체 실행 (0.2.3) | 짧은 Python 함수에 대한 주장을 판정, Claude Opus를 피어 리더로 호출: AI 3개, 호출 7회 모두 응답, 229초 (의견 → 익명 평가 → 판정). 판정문의 주장은 호스트가 Python 3.9와 3.14에서 직접 실행해 모두 확인했고, 점수 표는 재계산과 일치. 0.2.3 제한 아래에서 Codex 피어는 파일을 읽고 Python을 실행하고 웹 검색을 함 |
+| 라벨, 경로, coder의 effort (0.2.4) | 위 실행의 기록을 `aitf.sh pack`으로 다시 묶음: 이전에는 두 라운드에서 넘긴 파일에 프로젝트 절대 경로가 18번, 15번 있었고 같은 AI의 라벨이 라운드마다 달랐으나, 이후에는 0번이고 두 라운드의 라벨이 같음. Codex `coder` 역할의 `ping`: Codex 기록에 effort `high`가 남음 (위 실행의 Codex 호출 2회에는 effort가 없었음) |
 
-표의 처음 7줄은 0.2.0 초기 빌드에서 실행했고 그 뒤로 다시 실행하지 않았습니다. 이후 변경은 오프라인 테스트와 표의 그다음 줄들로 확인했습니다. 0.2.1에서는 그중 `install.sh`, `detect`, `ping`만, 0.2.2에서는 `ping`과 0.2.2 줄만, 0.2.3에서는 Codex `coder` 역할의 `ping`과 0.2.3 줄만 다시 실행했습니다.
+표의 처음 7줄은 0.2.0 초기 빌드에서 실행했고 그 뒤로 다시 실행하지 않았습니다. 이후 변경은 오프라인 테스트와 표의 그다음 줄들로 확인했습니다. 0.2.1에서는 그중 `install.sh`, `detect`, `ping`만, 0.2.2에서는 `ping`과 0.2.2 줄만, 0.2.3에서는 Codex `coder` 역할의 `ping`, 0.2.3 줄, `/deep_judge` 전체 실행 줄만, 0.2.4에서는 Codex `coder` 역할의 `ping`과 0.2.4 줄만 다시 실행했습니다.
 
 확인하지 못한 것: `ollama`와 `gdr`의 실제 호출, 로그아웃 상태에서 `detect`가 내는 표시(둘 다 가짜 CLI로만 검사), ChatGPT 데스크톱 앱, Linux와 Windows에서의 실제 AI 호출, 한국어가 아닌 언어로 한 요청, Antigravity에 MCP 서버를 설정했을 때 Antigravity 피어가 그것을 쓸 수 있는지(시험한 컴퓨터에는 설정된 서버가 없었음), 다른 CLI 버전에서도 위 제한이 같은지, Linux와 Windows에서 Codex 피어의 읽기 제한이 동작하는지(macOS에서만 확인).
 
@@ -236,7 +238,7 @@ bash tests/test.sh
 - `gdr` 비용은 Google 문서 추정으로 작업당 약 $1-3입니다 (https://ai.google.dev/gemini-api/docs/deep-research).
 - 규칙 파일은 한국어입니다. 규칙은 요청한 사람의 언어로 답하라고 지시하지만, 한국어가 아닌 요청은 시험하지 않았습니다. 다른 언어의 규칙을 쓰려면 같은 이름의 파일을 `~/.config/aitf/rules/`에 두세요.
 - 로그인 확인은 각 CLI의 상태 명령(`claude auth status`, `codex login status`, `agy models`)의 성공 여부로 합니다. 실제 연결은 `ping`으로 확인하세요.
-- macOS에서 만들고 실제 AI 호출을 시험했습니다. Linux와 Windows(Git Bash)는 자동 시험(가짜 CLI)으로만 확인합니다.
+- macOS에서 만들고 실제 AI 호출을 시험했습니다. Linux와 Windows(Git Bash)는 자동 시험(가짜 CLI)으로만 확인합니다. Git Bash에서는 AI가 Windows 형태(`C:\...`)로 적은 프로젝트 경로는 `./`로 바뀌지 않습니다.
 
 ## 라이선스
 

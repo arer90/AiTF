@@ -23,6 +23,8 @@
 #   below <project> only (codex also the system paths that tools need): bring anything else in with @include.
 # A prompt that holds key-shaped text (an API key, a private key) is not sent.
 # Prompts and answers in <project>/.aitf/ stay out of git: run, ask and pack write a .gitignore there if it has none.
+# pack gives a role the same label in every round directory of a run, and writes "./" where an answer has the
+#   absolute path of <project>; the answer files stay as they are.
 # Env: AITF_TIMEOUT=<seconds per call>  default 1200, gdr 3600
 #      AITF_SEARCH=0                    web off for codex (search) and claude (web tools); agy keeps its web search
 #      AITF_WRITE="<role> ..."          roles allowed to edit files in the project directory (codex only)
@@ -255,25 +257,68 @@ run() { # run <dir>
   return $rc
 }
 
-pack() { # pack <dir> [title]: label the answers A, B, C... in random order, without names
-  local d=$1 title=$2 f role other L i=0 tab
+relpaths() { # stdin -> stdout: the project directory's absolute path becomes "./", in file:// links too
+  local url='file://[^][:space:]<>()"`]*' line out u p
+  [ -n "$ROOT" ] || { cat; return; }
+  while IFS= read -r line || [ -n "$line" ]; do
+    out=
+    while [[ $line =~ $url ]]; do # a link into the project becomes a plain path, its %XX bytes decoded
+      u=${BASH_REMATCH[0]}
+      p=${u#file://}
+      p=${p//\\/\\\\}
+      printf -v p %b "${p//%/\\x}" 2>/dev/null
+      case $p in "$ROOT" | "$ROOT"/*) ;; *) p=$u ;; esac
+      out=$out${line%%"$u"*}$p
+      line=${line#*"$u"}
+    done
+    line=$out$line out=
+    while [[ $line == *"$ROOT"* ]]; do
+      out=$out${line%%"$ROOT"*}
+      line=${line#*"$ROOT"}
+      case $line in
+        /*) out=$out. ;;
+        [A-Za-z0-9_-]* | .[A-Za-z0-9_-]*) out=$out$ROOT ;; # another directory whose name starts the same way
+        *) out=$out./ ;;
+      esac
+    done
+    printf '%s\n' "$out$line"
+  done
+}
+
+pack() { # pack <dir> [title]: label the answers A, B, C... without names
+  local d=$1 title=$2 f role other L tab
   tab=$(printf '\t')
   anchor "$d"
   private
   mkdir -p "$d/pack"
-  rm -f "$d/pack/"*.md "$d/pack/labels.tsv"
-  for f in "$d"/*.answer.md; do
-    [ -s "$f" ] && echo "$RANDOM $(basename "$f" .answer.md)"
-  done | sort -n | cut -d' ' -f2- | while IFS= read -r role; do
-    i=$((i + 1))
-    L=$(printf "\\$(printf '%03o' $((64 + i)))")
+  # A role keeps the label it has in the other round directories of the run; new roles get the free letters in random order.
+  {
+    cat "$d"/../*/pack/labels.tsv 2>/dev/null
+    for f in "$d"/*.answer.md; do
+      [ -s "$f" ] && echo "$RANDOM $(basename "$f" .answer.md)"
+    done | sort -n | cut -d' ' -f2-
+  } | awk -F'\t' '
+    NF > 1 { if (!($2 in lab) && !($1 in used)) { lab[$2] = $1; used[$1] = 1 }; next }
+    { role[++n] = $0 }
+    END {
+      for (i = 1; i <= n; i++) {
+        if (!(role[i] in lab)) {
+          do { L = sprintf("%c", 65 + k++) } while (L in used)
+          lab[role[i]] = L
+          used[L] = 1
+        }
+        print lab[role[i]] "\t" role[i]
+      }
+    }' | sort | while IFS=$tab read -r L role; do
     printf '%s\t%s\t%s\n' "$L" "$role" "$(spec_of "$role" "$d" || echo '?')"
-  done >"$d/pack/labels.tsv"
+  done >"$d/pack/.labels"
+  rm -f "$d/pack/"*.md "$d/pack/labels.tsv"
+  mv "$d/pack/.labels" "$d/pack/labels.tsv"
   [ -s "$d/pack/labels.tsv" ] || { echo "no answers in $d" >&2; return 2; }
   while IFS=$tab read -r L role _; do
     {
       printf '## %s %s\n\n' "$title" "$L"
-      cat "$d/$role.answer.md"
+      relpaths <"$d/$role.answer.md"
       printf '\n'
     } >"$d/pack/.one"
     cat "$d/pack/.one" >>"$d/pack/all.md"

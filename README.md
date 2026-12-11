@@ -22,7 +22,7 @@ In Codex and Antigravity, call the `aitf` skill by name. Examples: `use the aitf
 | Role | Default AI | What it does | Rules it receives |
 |---|---|---|---|
 | `leader` | Claude Opus (`claude opus`) | Plan, independent review, final verdict | core + plan + design |
-| `coder` | Codex (`codex gpt-6.2-astra`) | Implementation, calculation, reproduction | core + coding + design |
+| `coder` | Codex (`codex gpt-6.2-astra high`) | Implementation, calculation, reproduction | core + coding + design |
 | `researcher` | Gemini (`agy gemini-4-neon-high`) | Source research | core + research |
 | `presenter` | Codex (`codex gpt-6.2-astra medium`) | Writes the report from the verdict | core + present |
 
@@ -46,7 +46,7 @@ local      = ollama deepseek-r1:14b     # a local model
 rules.skeptic = research                # rule topics for that role
 ```
 
-Check with `skills/aitf/scripts/aitf.sh roles`. Priority: run folder > project > user > defaults.
+Check with `skills/aitf/scripts/aitf.sh roles`. Priority: run folder > project > user > defaults. A Codex role with no effort is sent without one: the effort in your Codex `config.toml` is not used, because AiTF does not load that file. Write the effort you want.
 
 `/model_change` changes **the AIs that play the roles** (including the leader that gives the verdict). The model of the host you are talking to is changed in that app's own model menu.
 
@@ -60,7 +60,7 @@ Check with `skills/aitf/scripts/aitf.sh roles`. Priority: run folder > project >
 | 4 | Leader verdict `verdict.md`: disputed points are settled by checking the original sources | Leader verdict `verdict.md`: minority opinions are kept |
 | 5 | Presenter report `report.md`, which the leader checks against the verdict | |
 
-Results are kept in `.aitf/<date-time>-<topic>/` in the folder where you ran it. You can read everything: the prompts sent (`*.sent.md`), the answers received (`*.answer.md`) and who had which label (`pack/labels.tsv`).
+Results are kept in `.aitf/<date-time>-<topic>/` in the folder where you ran it. You can read everything: the prompts sent (`*.sent.md`), the answers received (`*.answer.md`) and who had which label (`pack/labels.tsv`). An AI has the same label in every round of a run. Where an answer gives the project folder as an absolute path, the copy passed on to the other AIs has `./` instead; the answer file itself is not changed.
 These records contain the prompts and answers as they are, so `aitf.sh` writes `.aitf/.gitignore` to keep them out of git (an existing one is left alone). The project settings `.aitf/roles.conf` and `.aitf/rules/*.md` can still be committed.
 
 Design rationale:
@@ -201,9 +201,9 @@ These limits are set with each CLI's own permission features and were checked on
 bash tests/test.sh
 ```
 
-It checks `aitf.sh` and `install.sh` with stub CLIs (154 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
+It checks `aitf.sh` and `install.sh` with stub CLIs (167 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
 
-Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, and 1.5.29 for the 0.2.2 row):
+Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, and 1.5.29 from the 0.2.2 row on):
 
 | Test | Result |
 |---|---|
@@ -219,8 +219,10 @@ Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2
 | Plugin install | Claude Code and Codex: installed from this GitHub repository, confirmed that the skill files matched the repository, then removed. Antigravity: installed with `agy plugin install` |
 | What peers can reach (0.2.2) | In a test folder with marker files: the Claude peer read the file inside, was refused the files outside (a path in a temporary folder, a path under the home folder, a symbolic link, a file search), and opened a web page. The Antigravity peer read the file inside; its calls that tried to read outside (the same paths and the link) ended with no answer; its 4 attempts to create a file (file tool and shell, inside and outside) and its shell commands were refused; its web search worked. The Codex peer read the file inside and the files outside (temporary folder, home folder); its attempts to create a file (inside and outside) and a network request from the shell were refused; its web search worked; it listed no MCP tool (with `--ignore-user-config` alone, MCP tools from plugins and apps were still there). Write mode was checked again |
 | What a Codex peer can read (0.2.3) | In a test project under the home folder: the Codex peer read the files inside and ran `git log`; it was refused a file outside the project, a symbolic link to that file, a listing of the home folder, a file in a temporary folder and an image outside the project (image viewer); it could not create a file (shell and patch tool) or reach the network from the shell; its web search worked. A tool installed by Homebrew did not run under the same limits (checked in Codex's sandbox, without an AI call). In write mode Codex edited a file, and read the file outside the project |
+| Full `/deep_judge` with the default roles (0.2.3) | A claim about a short Python function, with Claude Opus called as a peer leader: 3 AIs, 7 calls, all answered, 229 s (opinions → anonymous evaluation → verdict). Every claim in the verdict held when the host ran it in Python 3.9 and 3.14, and the score table matched a recalculation. Under the 0.2.3 limits the Codex peer read the file, ran Python and searched the web |
+| Labels, paths and the coder's effort (0.2.4) | The records of that run were packed again with `aitf.sh pack`: before, the absolute path of the project stood 18 and 15 times in the files passed on in the two rounds, and each AI had a different label in each round; after, 0 times, with the same label in both rounds. `ping` of the Codex `coder` role: Codex recorded the effort `high`, where the two Codex calls of that run had none |
 
-The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the rows after those. For 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again; for 0.2.2, only `ping` and the 0.2.2 row; for 0.2.3, only `ping` of the Codex `coder` role and the 0.2.3 row.
+The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the rows after those. For 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again; for 0.2.2, only `ping` and the 0.2.2 row; for 0.2.3, only `ping` of the Codex `coder` role, the 0.2.3 row and the full `/deep_judge` row; for 0.2.4, only `ping` of the Codex `coder` role and the 0.2.4 row.
 
 Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, requests in languages other than Korean, whether an Antigravity peer can use MCP servers set up in Antigravity (none was set up on the test computer), whether the limits above hold on other CLI versions, whether the read limit of Codex peers works on Linux and Windows (it was checked on macOS only).
 
@@ -236,7 +238,7 @@ Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged o
 - `gdr` costs about $1-3 per task, as estimated in Google's documentation (https://ai.google.dev/gemini-api/docs/deep-research).
 - The rule files are in Korean. They tell the AIs to answer in the requester's language, but requests in other languages have not been tested. To use rules in another language, put files with the same names in `~/.config/aitf/rules/`.
 - Login is checked by whether each CLI's status command succeeds (`claude auth status`, `codex login status`, `agy models`). Check the real connection with `ping`.
-- It was built on macOS, and real AI calls were tested there. Linux and Windows (Git Bash) are covered by the automated tests (stub CLIs) only.
+- It was built on macOS, and real AI calls were tested there. Linux and Windows (Git Bash) are covered by the automated tests (stub CLIs) only. In Git Bash, a project path that an AI writes in the Windows form (`C:\...`) is not replaced by `./`.
 
 ## License
 

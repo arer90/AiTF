@@ -22,7 +22,7 @@ AiTF（AI Task Force）是一个技能兼插件：按角色把工作分给多个
 | 角色 | 默认 AI | 作用 | 接收的规则 |
 |---|---|---|---|
 | `leader` 组长 | Claude Opus（`claude opus`） | 计划、独立审查、最终裁决 | core + plan + design |
-| `coder` 编码 | Codex（`codex gpt-6.2-astra`） | 实现、计算、复现 | core + coding + design |
+| `coder` 编码 | Codex（`codex gpt-6.2-astra high`） | 实现、计算、复现 | core + coding + design |
 | `researcher` 调研 | Gemini（`agy gemini-4-neon-high`） | 资料调研 | core + research |
 | `presenter` 汇报 | Codex（`codex gpt-6.2-astra medium`） | 根据裁决书撰写报告 | core + present |
 
@@ -46,7 +46,7 @@ local      = ollama deepseek-r1:14b     # 本地模型
 rules.skeptic = research                # 该角色接收的规则主题
 ```
 
-查看：`skills/aitf/scripts/aitf.sh roles`。优先级为运行目录 > 项目 > 用户 > 默认值。
+查看：`skills/aitf/scripts/aitf.sh roles`。优先级为运行目录 > 项目 > 用户 > 默认值。Codex 角色如果不写 effort，调用时就不带 effort：AiTF 不加载你的 Codex `config.toml`，所以该文件中的 effort 不会生效。请写明想用的 effort。
 
 `/model_change` 修改的是**承担角色的 AI**（包括作出裁决的组长）。当前对话中宿主本身的模型，请在该应用的模型选择菜单中修改。
 
@@ -60,7 +60,7 @@ rules.skeptic = research                # 该角色接收的规则主题
 | 4 | 组长裁决 `verdict.md`：争议点通过核对原文解决 | 组长裁决 `verdict.md`：保留少数意见 |
 | 5 | 汇报者报告 `report.md`，由组长与裁决书对照 | |
 
-结果保存在运行目录的 `.aitf/<日期-时间>-<主题>/` 中。发送的问题（`*.sent.md`）、收到的答案（`*.answer.md`）、谁对应哪个标签（`pack/labels.tsv`）都可以查看。
+结果保存在运行目录的 `.aitf/<日期-时间>-<主题>/` 中。发送的问题（`*.sent.md`）、收到的答案（`*.answer.md`）、谁对应哪个标签（`pack/labels.tsv`）都可以查看。在同一次运行中，即使换了轮次，同一个 AI 的标签也不变。答案中如果有项目目录的绝对路径，传给其他 AI 的文件中会改为 `./`，答案文件本身不变。
 这些记录原样包含问题和答案，因此 `aitf.sh` 会创建 `.aitf/.gitignore`，避免它们被提交到 git（已存在则保持不变）。项目设置 `.aitf/roles.conf` 和 `.aitf/rules/*.md` 可以提交。
 
 设计依据：
@@ -201,9 +201,9 @@ aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并�
 bash tests/test.sh
 ```
 
-用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（154 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
+用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（167 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
 
-用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28，0.2.2 那一行为 1.5.29）：
+用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28，从 0.2.2 那一行起为 1.5.29）：
 
 | 测试 | 结果 |
 |---|---|
@@ -219,8 +219,10 @@ bash tests/test.sh
 | 插件安装 | Claude Code 和 Codex：从本 GitHub 仓库安装，确认技能文件与仓库一致后卸载。Antigravity：用 `agy plugin install` 安装 |
 | 对等方可访问的范围（0.2.2） | 在放有标记文件的测试目录中：Claude 对等方读取了目录内的文件，读取目录外的文件（临时目录中的路径、主目录下的路径、符号链接、文件查找）被拒绝，并打开了网页。Antigravity 对等方读取了目录内的文件，试图读取目录外（相同的路径和链接）的调用在没有答案的情况下结束，创建文件的 4 次尝试（文件工具和 shell，目录内和目录外）以及 shell 命令被拒绝，网页搜索正常。Codex 对等方读取了目录内的文件和目录外的文件（临时目录、主目录），创建文件的尝试（目录内和目录外）以及从 shell 发出的网络请求被拒绝，网页搜索正常，没有列出任何 MCP 工具（仅使用 `--ignore-user-config` 时，仍留有插件和应用的 MCP 工具）。写入模式也已再次确认 |
 | Codex 对等方可读取的范围（0.2.3） | 在主目录下的测试项目中：Codex 对等方读取了项目内的文件并运行了 `git log`；项目外的文件、指向该文件的符号链接、主目录的列表、临时目录中的文件、项目外的图片（图片查看工具）均被拒绝；创建文件（shell 和补丁工具）以及从 shell 发出的网络请求也被拒绝；网络搜索可用。用 Homebrew 安装的工具在同样的限制下无法运行（不调用 AI，在 Codex 的沙箱中确认）。在写入模式下，Codex 修改了文件，也读取了项目外的文件 |
+| 用默认角色完整运行 `/deep_judge`（0.2.3） | 对一个简短 Python 函数的论断进行裁决，Claude Opus 作为对等方担任组长：3 个 AI，7 次调用全部有回答，229 秒（意见 → 匿名评估 → 裁决）。裁决中的各项论断由宿主在 Python 3.9 和 3.14 中实际运行后全部成立，评分表与重新计算一致。在 0.2.3 的限制下，Codex 对等方读取了文件、运行了 Python 并进行了网页搜索 |
+| 标签、路径和 coder 的 effort（0.2.4） | 用 `aitf.sh pack` 重新打包上述运行的记录：之前两轮传递的文件中项目的绝对路径分别出现 18 次和 15 次，同一个 AI 在两轮中的标签不同；之后为 0 次，两轮标签相同。Codex `coder` 角色的 `ping`：Codex 的记录中 effort 为 `high`（上述运行的 2 次 Codex 调用没有 effort） |
 
-表中前 7 行是在 0.2.0 早期构建上运行的，之后没有再次运行。此后的改动通过离线测试和表中其后的各行确认。在 0.2.1 中只重新运行了其中的 `install.sh`、`detect`、`ping`，在 0.2.2 中只重新运行了 `ping` 和 0.2.2 那一行，在 0.2.3 中只重新运行了 Codex `coder` 角色的 `ping` 和 0.2.3 那一行。
+表中前 7 行是在 0.2.0 早期构建上运行的，之后没有再次运行。此后的改动通过离线测试和表中其后的各行确认。在 0.2.1 中只重新运行了其中的 `install.sh`、`detect`、`ping`，在 0.2.2 中只重新运行了 `ping` 和 0.2.2 那一行，在 0.2.3 中只重新运行了 Codex `coder` 角色的 `ping`、0.2.3 那一行和完整运行 `/deep_judge` 的那一行，在 0.2.4 中只重新运行了 Codex `coder` 角色的 `ping` 和 0.2.4 那一行。
 
 未能确认的：`ollama` 和 `gdr` 的真实调用，未登录状态下 `detect` 的显示（两者都只用模拟的 CLI 检查过），ChatGPT 桌面应用，在 Linux 和 Windows 上的真实 AI 调用，用韩语以外的语言发出的请求，在 Antigravity 中设置了 MCP 服务器时 Antigravity 对等方能否使用它（测试用的电脑上没有设置服务器），在其他 CLI 版本上上述限制是否相同，Codex 对等方的读取限制在 Linux 和 Windows 上是否有效（只在 macOS 上确认过）。
 
@@ -236,7 +238,7 @@ bash tests/test.sh
 - `gdr` 的费用按 Google 文档估算约为每个任务 $1-3（ https://ai.google.dev/gemini-api/docs/deep-research ）。
 - 规则文件用韩语编写。规则要求用请求者的语言作答，但韩语以外的请求未经测试。要使用其他语言的规则，请把同名文件放到 `~/.config/aitf/rules/`。
 - 登录确认依据各 CLI 状态命令（`claude auth status`、`codex login status`、`agy models`）是否成功。实际连接请用 `ping` 确认。
-- 在 macOS 上开发并测试了真实 AI 调用。Linux 和 Windows（Git Bash）只通过自动测试（模拟的 CLI）确认。
+- 在 macOS 上开发并测试了真实 AI 调用。Linux 和 Windows（Git Bash）只通过自动测试（模拟的 CLI）确认。在 Git Bash 中，AI 以 Windows 形式（`C:\...`）写出的项目路径不会被替换为 `./`。
 
 ## 许可证
 

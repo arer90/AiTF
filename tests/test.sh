@@ -65,7 +65,7 @@ prompts() { # prompts <dir> <role>... : one prompt file per role, marked MARK-<r
 # 1. default roles
 out=$("$SH" roles)
 ok "roles: leader is claude opus" row "$out" '^leader +claude +opus '
-ok "roles: coder is codex gpt-6.2-astra" row "$out" '^coder +codex +gpt-6.2-astra +- '
+ok "roles: coder is codex gpt-6.2-astra high" row "$out" '^coder +codex +gpt-6.2-astra +high '
 ok "roles: researcher is agy gemini-4-neon-high" row "$out" '^researcher +agy +gemini-4-neon-high '
 ok "roles: presenter is codex gpt-6.2-astra medium" row "$out" '^presenter +codex +gpt-6.2-astra +medium '
 ok "roles: rule topics listed" row "$out" '^coder .*core coding design'
@@ -82,7 +82,7 @@ ok "run: coder answered by codex" has "$R/coder.answer.md" "answer from codex fo
 ok "run: researcher answered by agy" has "$R/researcher.answer.md" "answer from agy for MARK-researcher"
 ok "claude: --model opus" arg MARK-leader opus
 ok "codex: -m gpt-6.2-astra" arg MARK-coder gpt-6.2-astra
-ok "codex: no effort override for coder" no grep -q model_reasoning_effort "$CALLS/MARK-coder.args"
+ok "codex: coder effort high, named because peers do not read the effort in config.toml" arg MARK-coder 'model_reasoning_effort="high"'
 ok "codex: presenter effort medium" arg MARK-presenter 'model_reasoning_effort="medium"'
 ok "codex: a permission profile is selected" arg MARK-coder 'default_permissions="aitf"'
 ok "codex: the profile lets commands read the project directory and system paths only, and write nothing" arg MARK-coder 'permissions.aitf.filesystem={":minimal"="read",":slash_tmp"="deny",":tmpdir"="deny",":workspace_roots"={"."="read"}}'
@@ -145,9 +145,12 @@ R=runs/r4
 mkdir -p "$R"
 echo "INCLUDED-TEXT" >"$R/inc.txt"
 printf 'MARK-inc\n@include inc.txt\nafter the include\n' >"$R/agy.prompt.md"
+printf 'MARK-plain\n' >"$R/codex.prompt.md"
 printf 'local = ollama deepseek-r1:14b\ndr = gdr\nbare = ollama\n' >"$R/roles.conf"
 prompts "$R" local dr
 "$SH" run "$R" >/dev/null
+ok "codex: a role without an effort is called" has "$R/codex.answer.md" "answer from codex for MARK-plain"
+ok "codex: a role without an effort sends no effort override" no grep -q model_reasoning_effort "$CALLS/MARK-plain.args"
 ok "include: file content is inlined" has "$CALLS/MARK-inc.prompt" "INCLUDED-TEXT"
 ok "include: directive line is removed" no has "$CALLS/MARK-inc.prompt" "@include"
 ok "provider name works as a role" has "$R/agy.answer.md" "answer from agy"
@@ -231,6 +234,21 @@ ok "pack: custom title" [ "$(grep -c '^## Evaluation ' "$P/pack/all.md")" -eq 3 
 mkdir -p runs/empty
 "$SH" pack runs/empty >/dev/null 2>&1
 ok "pack: no answers is an error" [ $? -ne 0 ]
+Q=runs/lab # the rounds of one run: a role has the same label in each of them
+mkdir -p "$Q/r1" "$Q/r2"
+for r in leader coder researcher presenter claude agy; do echo "one $r" >"$Q/r1/$r.answer.md"; done
+echo "at $PWD/x.py" >"$Q/r1/presenter.answer.md"
+"$SH" pack "$Q/r1" >/dev/null
+first=$(cut -f1,2 "$Q/r1/pack/labels.tsv" | sort)
+"$SH" pack "$Q/r1" >/dev/null
+ok "labels: packing a round again keeps them" [ "$(cut -f1,2 "$Q/r1/pack/labels.tsv" | sort)" = "$first" ]
+for r in leader coder researcher claude agy ollama; do echo "two $r" >"$Q/r2/$r.answer.md"; done # presenter is silent, ollama is new
+"$SH" pack "$Q/r2" Evaluation >/dev/null
+ok "labels: a role keeps its label in the next round" [ "$(cut -f1,2 "$Q/r2/pack/labels.tsv" | grep -v ollama | sort)" = "$(printf '%s\n' "$first" | grep -v presenter)" ]
+ok "labels: a role that joins later gets a letter that no role had" [ "$(awk -F'\t' '$2 == "ollama" { print $1 }' "$Q/r2/pack/labels.tsv")" = G ]
+L=$(awk -F'\t' '$2 == "coder" { print $1 }' "$Q/r1/pack/labels.tsv")
+ok "labels: the next round is packed under the kept labels" [ "$(grep -A2 "^## Evaluation $L\$" "$Q/r2/pack/all.md" | tail -1)" = "two coder" ]
+ok "paths: outside a .aitf directory the answers are packed as they are" has "$Q/r1/pack/all.md" "at $PWD/x.py"
 
 # 8. settings and working directory follow the run directory, not the caller's current directory
 mkdir -p "$T/proj2/.aitf/rules" "$T/proj2/.aitf/run1/r1" "$T/elsewhere"
@@ -381,6 +399,27 @@ ok "keys: an included file is checked too" [ ! -e "$CALLS/MARK-pem.args" ]
 ok "keys: other roles still run" has "$R/researcher.answer.md" "answer from agy"
 AITF_SECRETS=allow "$SH" run "$R" >/dev/null 2>&1
 ok "keys: AITF_SECRETS=allow sends it anyway" has "$CALLS/MARK-key.prompt" "$key"
+
+# 17. pack cuts the project directory's absolute path from the bundles; the answer files keep it
+W="$T/proj4/.aitf/run1/r1"
+mkdir -p "$W"
+PW=$(cd "$T/proj4" && pwd -P)
+enc=${PW// /%20}
+enc=${enc/proj4/%70roj4} # any %XX byte is decoded, not only the space
+{
+  echo "plain $PW/src/a.py:3 here"
+  echo "link [a.py](file://$enc/src/a.py#L3) here"
+  echo "root $PW here"
+  echo "sibling $PW-old/b.py and file://example.com/x%20y stay"
+} >"$W/coder.answer.md"
+echo "nothing to change" >"$W/leader.answer.md"
+"$SH" pack "$W" >/dev/null
+ok "paths: a file below the project directory gets a relative path" has "$W/pack/all.md" "plain ./src/a.py:3 here"
+ok "paths: a file:// link into the project becomes a relative path" has "$W/pack/all.md" "link [a.py](./src/a.py#L3) here"
+ok "paths: the project directory itself becomes ./" has "$W/pack/all.md" "root ./ here"
+ok "paths: another directory and another link are left alone" has "$W/pack/all.md" "sibling $PW-old/b.py and file://example.com/x%20y stay"
+ok "paths: the bundle for one role is cleaned too" has "$W/pack/for-leader.md" "plain ./src/a.py:3 here"
+ok "paths: the answer file keeps what the AI wrote" has "$W/coder.answer.md" "plain $PW/src/a.py:3 here"
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

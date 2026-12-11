@@ -30,7 +30,7 @@ You are the **host**: the AI the user is talking to. You conduct the run. The ot
 3. Make the run directory `.aitf/<yyyymmdd-hhmm>-<slug>/`, with one numbered subdirectory per round.
 4. Per round: write `<round>/<role>.prompt.md` for each peer role, run `aitf.sh run <round-dir>`, then read `<role>.answer.md`. The command prints `ok` or `FAILED` per role, and the reason for a failure is in `<role>.answer.md.log`.
 5. Your own answer for a round goes to `<role>.answer.md` in the same directory, written **before you read any peer answer** of that round. Start `aitf.sh run` as a background job and write yours meanwhile. If your host has no background jobs, write yours first.
-6. Pass answers on with `aitf.sh pack <round-dir>`. It writes `pack/for-<role>.md` (every answer except that role's own, labelled Answer A, B, ... with no names) and `pack/all.md`. Put a line `@include ../<round>/pack/for-<role>.md` in the next prompt. Never retype or summarize an answer into a prompt.
+6. Pass answers on with `aitf.sh pack <round-dir>`. It writes `pack/for-<role>.md` (every answer except that role's own, labelled Answer A, B, ... with no names) and `pack/all.md`. A role has the same label in every round of a run, and the project directory's absolute path in an answer is packed as `./`. Put a line `@include ../<round>/pack/for-<role>.md` in the next prompt. Never retype or summarize an answer into a prompt.
 
 Peers can take many minutes. If your commands run in a sandbox, `aitf.sh run` must run outside it, because peers need the network and the user's own login files: ask for that approval.
 
@@ -58,7 +58,7 @@ Answer in the user's language: the conclusion first, then where the files are, a
 | Name | Access | Runs | Notes |
 |---|---|---|---|
 | `claude` | login | `claude -p` | file tools (project directory only) and web tools; `AITF_SEARCH=0` removes the web tools |
-| `codex` | login | `codex exec` (read-only permission profile) | web search on; `AITF_SEARCH=0` turns it off. Runs without the user's `config.toml`, plugins and apps, so it has no MCP tools; a role with no model gets Codex's default model. Its commands read the project directory and system folders only, and run only system tools and Codex's own |
+| `codex` | login | `codex exec` (read-only permission profile) | web search on; `AITF_SEARCH=0` turns it off. Runs without the user's `config.toml`, plugins and apps, so it has no MCP tools; a role with no model gets Codex's default model, and a role with no effort is sent without one (the effort in `config.toml` is not used). Its commands read the project directory and system folders only, and run only system tools and Codex's own |
 | `agy` | login | `agy --print --sandbox` | Antigravity CLI (Gemini): web search but no page fetch, no commands, no file writes |
 | `ollama` | local | `ollama run <model>` | any local model, for example `local = ollama deepseek-r1:14b` |
 | `gdr` | paid API | Gemini Deep Research through `gemini-api` | Google estimates about $1-3 per task: state the cost and get a yes every time |
