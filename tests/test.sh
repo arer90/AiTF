@@ -33,13 +33,14 @@ pwd -P >"$CALLS/$mark.cwd"
 case $prompt in *STUB-SLEEP*) exec sleep 20 ;; esac
 case $prompt in *STUB-FAIL*) echo "boom" >&2; exit 3 ;; esac
 case $prompt in *STUB-EMPTY*) exit 0 ;; esac
+case $prompt in *STUB-DENIED*) echo "tool denied" >&2; exit 0 ;; esac
 if [ -n "$out" ]; then echo "answer from $name for $mark" >"$out"; else echo "answer from $name for $mark"; fi
 EOF
 chmod +x "$T/bin/claude"
 for n in codex agy ollama gemini-api; do cp "$T/bin/claude" "$T/bin/$n"; done
 
 export PATH="$T/bin:$PATH" HOME="$T/home" CALLS="$T/calls"
-unset XDG_CONFIG_HOME AITF_WRITE AITF_SEARCH AITF_TIMEOUT CLAUDE_CONFIG_DIR CODEX_HOME
+unset XDG_CONFIG_HOME AITF_WRITE AITF_SEARCH AITF_TIMEOUT AITF_SECRETS CLAUDE_CONFIG_DIR CODEX_HOME
 cd "$T/proj" || exit 1
 
 pass=0
@@ -87,6 +88,13 @@ ok "codex: web search on by default" arg MARK-coder --search
 ok "codex: prompt comes from stdin" arg MARK-coder -
 ok "agy: --model gemini-4-neon-high" arg MARK-researcher gemini-4-neon-high
 ok "agy: --sandbox" arg MARK-researcher --sandbox
+ok "claude: no MCP servers" arg MARK-leader --strict-mcp-config
+ok "claude: file tools and web tools are offered" arg MARK-leader 'Read,Grep,Glob,WebSearch,WebFetch'
+ok "claude: only the web tools are pre-approved, so file reads stay in the project directory" arg MARK-leader 'WebSearch,WebFetch'
+ok "codex: the user's config.toml and the MCP servers in it are not loaded" arg MARK-coder --ignore-user-config
+ok "codex: plugins are off, so their MCP tools do not reach the peer" arg MARK-coder plugins
+ok "codex: apps (connectors) are off" arg MARK-coder apps
+ok "agy: Default mode, no file writes, no commands" arg MARK-researcher '{"agentMode":"","permissions":{"deny":["write_file(*)","command(*)"]}}'
 for r in leader coder researcher presenter; do ok "rules: core sent to $r" has "$CALLS/MARK-$r.prompt" "(core)"; done
 ok "rules: leader gets plan" has "$CALLS/MARK-leader.prompt" "(plan)"
 ok "rules: leader gets design" has "$CALLS/MARK-leader.prompt" "(design)"
@@ -154,6 +162,7 @@ printf 'MARK-ghost\n' >"$R/ghost.prompt.md"
 printf 'MARK-empty STUB-EMPTY\n' >"$R/leader.prompt.md"
 printf 'MARK-boom STUB-FAIL\n' >"$R/researcher.prompt.md"
 printf 'MARK-bare\n' >"$R/bare.prompt.md"
+printf 'MARK-denied STUB-DENIED\n' >"$R/agy.prompt.md"
 cp runs/r4/roles.conf "$R/roles.conf"
 out=$("$SH" run "$R" 2>&1)
 rc=$?
@@ -162,6 +171,7 @@ ok "fail: missing include" row "$out" '^FAILED +coder'
 ok "fail: missing include never reaches the CLI" [ ! -e "$CALLS/MARK-miss.args" ]
 ok "fail: unknown role" row "$out" '^FAILED +ghost'
 ok "fail: empty answer" row "$out" '^FAILED +leader'
+ok "fail: an empty answer shows the CLI's own last message" row "$out" '^FAILED +agy .*empty answer: tool denied'
 ok "fail: CLI error" row "$out" '^FAILED +researcher'
 ok "fail: CLI error text is in the log" has "$R/researcher.answer.md.log" "boom"
 ok "fail: ollama without a model" row "$out" '^FAILED +bare'
@@ -177,9 +187,12 @@ ok "timeout: peer is killed early" [ $(($(date +%s) - start)) -lt 15 ]
 # 6. options
 R=runs/r7
 prompts "$R" coder
+printf 'MARK-noweb\n' >"$R/claude.prompt.md"
 AITF_WRITE="coder" AITF_SEARCH=0 "$SH" run "$R" >/dev/null
 ok "write: codex gets workspace-write" arg MARK-coder workspace-write
 ok "search: AITF_SEARCH=0 turns it off" no arg MARK-coder --search
+ok "search: AITF_SEARCH=0 leaves claude the file tools only" arg MARK-noweb 'Read,Grep,Glob'
+ok "search: AITF_SEARCH=0 pre-approves nothing for claude" no arg MARK-noweb --allowedTools
 R=runs/r8
 prompts "$R" leader
 out=$(AITF_WRITE="leader" "$SH" run "$R" 2>&1)
@@ -335,6 +348,29 @@ pat="$pat"'|(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|git
 pat="$pat"'|AIza[0-9A-Za-z_-]{30,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY'
 hits=$(cd "$REPO" && grep -rIlE --exclude-dir=.git --exclude-dir=.aitf -- "$pat" . | tr '\n' ' ')
 ok "privacy: no e-mail address, home directory, session id or key in the shipped files: $hits" [ -z "$hits" ]
+
+# 16. key-shaped text is never sent: the call stops and names the line, not the key
+R=runs/r16
+mkdir -p "$R"
+key="sk-" # built in two steps so that this file holds no key-shaped text itself
+key="${key}abcdefghij0123456789ABCD"
+printf 'MARK-key\nline two\ntoken: %s\n' "$key" >"$R/coder.prompt.md"
+printf 'safe line\n-----BEGIN OPENSSH %s KEY-----\n' PRIVATE >"$R/id.txt"
+printf 'MARK-pem\n@include id.txt\n' >"$R/leader.prompt.md"
+prompts "$R" researcher
+out=$("$SH" run "$R" 2>&1)
+rc=$?
+n=$(grep -nF -- "$key" "$R/coder.sent.md" | cut -d: -f1)
+ok "keys: run exits non-zero" [ $rc -ne 0 ]
+ok "keys: the role is reported as failed" row "$out" '^FAILED +coder .*key-shaped'
+ok "keys: the prompt never reaches the CLI" [ ! -e "$CALLS/MARK-key.args" ]
+ok "keys: the line is named" row "$out" "^FAILED +coder .*line $n[^0-9]"
+ok "keys: the key itself is not printed" no row "$out" "$key"
+ok "keys: the reason is in the log" has "$R/coder.answer.md.log" "key-shaped"
+ok "keys: an included file is checked too" [ ! -e "$CALLS/MARK-pem.args" ]
+ok "keys: other roles still run" has "$R/researcher.answer.md" "answer from agy"
+AITF_SECRETS=allow "$SH" run "$R" >/dev/null 2>&1
+ok "keys: AITF_SECRETS=allow sends it anyway" has "$CALLS/MARK-key.prompt" "$key"
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

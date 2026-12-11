@@ -19,10 +19,14 @@
 #   a line "@include <file>" is replaced by that file. Rule files are looked up in <project>/.aitf/rules/,
 #   ~/.config/aitf/rules/, then this skill's rules/.
 # <project> is the directory whose .aitf/ holds <dir> (else the current directory); peers run there.
+# Peers cannot write files (but see AITF_WRITE). claude and codex peers get no MCP tools. claude and agy peers
+#   read files below <project> only: bring anything else in with @include.
+# A prompt that holds key-shaped text (an API key, a private key) is not sent.
 # Prompts and answers in <project>/.aitf/ stay out of git: run, ask and pack write a .gitignore there if it has none.
 # Env: AITF_TIMEOUT=<seconds per call>  default 1200, gdr 3600
-#      AITF_SEARCH=0                    turn off codex web search
+#      AITF_SEARCH=0                    web off for codex (search) and claude (web tools); agy keeps its web search
 #      AITF_WRITE="<role> ..."          roles allowed to edit files in the project directory (codex only)
+#      AITF_SECRETS=allow               send a prompt although it holds key-shaped text
 set -u
 
 SKILL=$(cd "$(dirname "$0")/.." && pwd)
@@ -31,6 +35,9 @@ USERCONF=${XDG_CONFIG_HOME:-$HOME/.config}/aitf
 PROJ=.aitf # the project's .aitf directory
 ROOT=         # the project directory, when the run directory is inside its .aitf
 NORULES=      # set by ping only: send the prompt without the rules
+# Shapes of API keys and private keys: ask does not send a prompt that holds one.
+KEYS='(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}'
+KEYS="$KEYS"'|AIza[0-9A-Za-z_-]{30,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY'
 
 anchor() { # anchor <dir>: point PROJ and ROOT at the .aitf directory that holds <dir>
   local d
@@ -128,20 +135,24 @@ build() { # build <role> <prompt-file> <dir> -> rules, then the prompt with its 
 
 call() { # call <provider> <model> <effort> <prompt-file> <answer-file> <write: 1 or empty>
   # Runs in a background subshell; exec makes the CLI itself the process to kill on timeout.
-  local p=$1 m=$2 e=$3 in=$4 out=$5 w=$6 search=--search sandbox=read-only
+  local p=$1 m=$2 e=$3 in=$4 out=$5 w=$6 search=--search sandbox=read-only web=WebSearch,WebFetch
+  if [ "${AITF_SEARCH:-1}" = 0 ]; then search='' web=''; fi
   [ -z "$ROOT" ] || cd "$ROOT" || exit 2
   case $p in
     claude)
+      # The file tools are offered but not pre-approved: claude then reads below its own directory only.
       exec env -u CLAUDECODE claude -p --strict-mcp-config \
-        --tools "Read,Grep,Glob,WebSearch,WebFetch" --allowedTools "Read,Grep,Glob,WebSearch,WebFetch" \
+        --tools "Read,Grep,Glob${web:+,$web}" ${web:+--allowedTools "$web"} \
         ${m:+--model "$m"} ${e:+--effort "$e"} <"$in" >"$out" 2>"$out.log" ;;
     codex)
-      [ "${AITF_SEARCH:-1}" = 0 ] && search=
+      # No MCP tools: --ignore-user-config drops the servers in config.toml, the two --disable those of plugins and apps.
       [ -n "$w" ] && sandbox=workspace-write
-      exec codex $search exec --skip-git-repo-check -s "$sandbox" \
+      exec codex $search exec --skip-git-repo-check --ignore-user-config --disable plugins --disable apps -s "$sandbox" \
         ${m:+-m "$m"} ${e:+-c "model_reasoning_effort=\"$e\""} -o "$out" - <"$in" >"$out.log" 2>&1 ;;
     agy)
-      exec agy --sandbox ${m:+--model "$m"} ${e:+--effort "$e"} --print "$(cat "$in")" >"$out" 2>"$out.log" </dev/null ;;
+      # Default mode asks before a read outside its directory, and a headless run cannot ask: the call ends empty.
+      exec agy --sandbox --settings '{"agentMode":"","permissions":{"deny":["write_file(*)","command(*)"]}}' \
+        ${m:+--model "$m"} ${e:+--effort "$e"} --print "$(cat "$in")" >"$out" 2>"$out.log" </dev/null ;;
     ollama)
       [ -n "$m" ] || { echo "ollama needs a model: <role> = ollama <model>" >"$out.log"; exit 2; }
       exec ollama run "$m" <"$in" >"$out" 2>"$out.log" ;;
@@ -151,7 +162,7 @@ call() { # call <provider> <model> <effort> <prompt-file> <answer-file> <write: 
 }
 
 ask() { # ask <role> <prompt-file> <answer-file>
-  local role=$1 in=$2 out=$3 d spec p m e w='' sent t n=0 rc pid
+  local role=$1 in=$2 out=$3 d spec p m e w='' sent t n=0 rc pid k
   [ -r "$in" ] || { echo "FAILED $role: cannot read $in" >&2; return 2; }
   in=$(abspath "$in")
   out=$(abspath "$out")
@@ -169,6 +180,12 @@ ask() { # ask <role> <prompt-file> <answer-file>
   : >"$out"
   sent=${out%.answer.md}.sent.md
   build "$role" "$in" "$d" >"$sent" 2>"$out.log" || { echo "FAILED $role: $(cat "$out.log")" >&2; return 2; }
+  k=$(grep -naE -- "$KEYS" "$sent" | cut -d: -f1 | tr '\n' ' ')
+  if [ -n "$k" ] && [ "${AITF_SECRETS:-}" != allow ]; then
+    echo "key-shaped text in $sent line ${k% }: not sent. Remove it; only the user may choose AITF_SECRETS=allow" >"$out.log"
+    echo "FAILED $role: $(cat "$out.log")" >&2
+    return 2
+  fi
   t=${AITF_TIMEOUT:-1200}
   [ "$p" = gdr ] && t=${AITF_TIMEOUT:-3600}
   call "$p" "$m" "$e" "$sent" "$out" "$w" &
@@ -186,7 +203,8 @@ ask() { # ask <role> <prompt-file> <answer-file>
   rc=$?
   if [ $rc -eq 0 ] && [ ! -s "$out" ]; then
     rc=1
-    echo "empty answer" >>"$out.log"
+    sent=$(tail -n 1 "$out.log" 2>/dev/null)
+    echo "empty answer${sent:+: $sent}" >>"$out.log"
   fi
   if [ $rc -ne 0 ]; then
     sent=$(tail -n 1 "$out.log" 2>/dev/null | cut -c1-200)

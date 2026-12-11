@@ -170,16 +170,29 @@ aitf.sh pack <dir> [title]            anonymize the answers as A, B, C and bundl
 | Environment variable | Meaning |
 |---|---|
 | `AITF_TIMEOUT` | Time limit per call, in seconds. Default 1200 |
-| `AITF_SEARCH=0` | Turns off Codex web search. On by default |
+| `AITF_SEARCH=0` | Web off: Codex web search and the web tools of Claude peers. Antigravity's web search stays on. On by default |
 | `AITF_WRITE="coder"` | Lets that role edit files in the project folder directly. Codex only; read-only by default |
+| `AITF_SECRETS=allow` | Sends a prompt even though it holds key-shaped text. By default such a prompt is not sent and the role fails |
 
 | Provider | Access | Call |
 |---|---|---|
 | `claude` | Login | `claude -p`, read and web tools only |
-| `codex` | Login (ChatGPT) | `codex exec -s read-only` |
-| `agy` | Login (Google) | `agy --print --sandbox` |
+| `codex` | Login (ChatGPT) | `codex exec -s read-only`, without your `config.toml`, plugins and apps |
+| `agy` | Login (Google) | `agy --print --sandbox`, file writes and commands denied |
 | `ollama` | Local | `ollama run <model>` |
 | `gdr` | Paid API | Gemini Deep Research (`gemini-api`) |
+
+What a peer can do on your computer when `aitf.sh` calls it:
+
+| | `claude` | `codex` | `agy` |
+|---|---|---|---|
+| Read files | Inside the project folder only | Also outside the project folder, such as the home folder | Inside the project folder only. A read anywhere else ends the call with no answer |
+| Write files | No | No. In write mode (`AITF_WRITE`), the project folder and temporary folders | No |
+| Run commands | No | Yes, in Codex's read-only sandbox: no file writes, no network | No |
+| Web | Search and opening pages | Search | Search only, it cannot open a page |
+| Your MCP servers | Not loaded | Not loaded | Not checked |
+
+These limits are set with each CLI's own permission features and were checked on the versions listed under Tests. If your own CLI settings allow more (for example a read rule in your Claude Code settings), a peer may be able to do that much more. Codex peers do not read `~/.codex/config.toml`, so a `codex` role with no model uses Codex's default model.
 
 ## Tests
 
@@ -187,9 +200,9 @@ aitf.sh pack <dir> [title]            anonymize the answers as A, B, C and bundl
 bash tests/test.sh
 ```
 
-It checks `aitf.sh` and `install.sh` with stub CLIs (129 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
+It checks `aitf.sh` and `install.sh` with stub CLIs (148 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
 
-Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28):
+Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, and 1.5.29 for the last row):
 
 | Test | Result |
 |---|---|
@@ -203,16 +216,18 @@ Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2
 | `install.sh`, `detect`, `ping` | Installed into the three CLIs, showed the login status, showed the reason for a failed call (Codex limit) |
 | `/deep_setup`, `/model_change` | In a new Claude Code session: connection table → role questions → save → connection test. `/model_change` saved only the roles given. In Antigravity, `aitf setup` showed the connection table and the role table (saving was not tested) |
 | Plugin install | Claude Code and Codex: installed from this GitHub repository, confirmed that the skill files matched the repository, then removed. Antigravity: installed with `agy plugin install` |
+| What peers can reach (0.2.2) | In a test folder with marker files: the Claude peer read the file inside, was refused the files outside (a path in a temporary folder, a path under the home folder, a symbolic link, a file search), and opened a web page. The Antigravity peer read the file inside; its calls that tried to read outside (the same paths and the link) ended with no answer; its 4 attempts to create a file (file tool and shell, inside and outside) and its shell commands were refused; its web search worked. The Codex peer read the file inside and the files outside (temporary folder, home folder); its attempts to create a file (inside and outside) and a network request from the shell were refused; its web search worked; it listed no MCP tool (with `--ignore-user-config` alone, MCP tools from plugins and apps were still there). Write mode was checked again |
 
-The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the last 3 rows; for 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again.
+The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the rows after those. For 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again; for 0.2.2, only `ping` and the last row.
 
-Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, requests in languages other than Korean.
+Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, requests in languages other than Korean, whether an Antigravity peer can use MCP servers set up in Antigravity (none was set up on the test computer), whether the limits above hold on other CLI versions.
 
 ## Limitations and cautions
 
 - The Deep research features of the ChatGPT app and the Gemini app cannot be called from a CLI. Pass a report you got from the app with `+file <path>`, or use the paid API (`gdr`).
 - It does not drive chat web pages with browser automation to collect results. It calls the official CLIs only.
-- Peers run read-only in the project folder where you ran it, and can read files in that folder and send them to their services. Prompts and answers are saved as they are in `.aitf/`. Do not use it in a folder with sensitive material, and do not put personal data or secrets in a prompt.
+- What a peer reads, and your prompt, go to that peer's service, and prompts and answers are saved as they are in `.aitf/`. `aitf.sh` does not send a prompt that holds key-shaped text (an API key, a private key), but it cannot recognize other secrets or personal data. Do not use it in a folder with sensitive material, and do not put personal data or secrets in a prompt. What each peer can reach is in the table under Script.
+- Antigravity peers can search the web but cannot open a page: opening one took a shell command, and commands are denied. Give work that needs the full text of a source to a Claude role.
 - Use login-based calls within each service's terms and usage limits. Every call uses up part of that subscription's allowance.
 - About 3,600 to 4,500 characters of rules are prepended to every call. Codex used 4,292 to 33,666 tokens per call (measured in the tests above; less with web search off).
 - Using several AIs takes many tokens. Anthropic has said that its multi-agent system uses about 15 times the tokens of a chat. Do not use it for simple questions.
