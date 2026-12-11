@@ -11,8 +11,8 @@ cat >"$T/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 # Stub for every provider CLI: saves its arguments and prompt under $CALLS/<MARK>.*, then answers.
 name=$(basename "$0"); out=""; prompt=""; prev=""
-case " $* " in
-  *" auth status "* | *" login status "* | *" models "* | *" list "*)
+case "$*" in # a status command is the whole command line; a prompt passed as an argument may hold the same words
+  "auth status" | "login status" | models | list)
     case " ${STUB_LOGOUT:-} " in *" $name "*) exit 1 ;; esac
     exit 0 ;;
 esac
@@ -420,6 +420,14 @@ ok "paths: the project directory itself becomes ./" has "$W/pack/all.md" "root .
 ok "paths: another directory and another link are left alone" has "$W/pack/all.md" "sibling $PW-old/b.py and file://example.com/x%20y stay"
 ok "paths: the bundle for one role is cleaned too" has "$W/pack/for-leader.md" "plain ./src/a.py:3 here"
 ok "paths: the answer file keeps what the AI wrote" has "$W/coder.answer.md" "plain $PW/src/a.py:3 here"
+
+# 18. the shipped rule files: English text, and the rule numbers that the README cites
+RULES="$REPO/skills/aitf/rules"
+hangul=$(printf '[\352-\355][\200-\277][\200-\277]') # the UTF-8 bytes of a Hangul syllable
+numbered() { grep -cE '^[0-9]+\. ' "$RULES/$1.md"; }
+ok "rules: the shipped rule files hold no Korean text" no env LC_ALL=C grep -q -- "$hangul" "$RULES"/core.md "$RULES"/plan.md "$RULES"/design.md "$RULES"/coding.md "$RULES"/research.md "$RULES"/present.md
+ok "rules: core keeps A.0 to A.9, B-0 1 to 4 and E.1 to E.7" [ "$(numbered core)" -eq 21 ]
+ok "rules: the topic files keep their rule numbers" [ "$(numbered plan) $(numbered design) $(numbered coding) $(numbered research) $(numbered present)" = "11 10 12 13 9" ]
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

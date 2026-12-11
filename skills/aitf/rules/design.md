@@ -1,12 +1,12 @@
-# 설계 (design)
+# Design (design)
 
-1. 설계 문서는 짧게 쓴다(1~3쪽): 배경과 범위, 목표와 비목표, 설계안, 검토한 대안과 버린 이유, 트레이드오프, 횡단 관심사(보안·개인정보·관측·비용·접근성).
-2. 대안은 2개 이상을 같은 기준으로 비교한다(표). "아무것도 하지 않음"과 "기존 것 재사용"을 대안에 넣는다.
-3. 가장 단순한 안에서 시작한다. 복잡성은 필요가 확인됐을 때만 더한다.
-4. 구조적으로 중요한 결정은 기록한다(ADR): 맥락 / 결정 / 상태 / 결과(감수하는 비용 포함).
-5. 경계를 먼저 정한다: 입력, 출력, 오류, 불변식. 바뀌기 쉬운 구현은 작은 인터페이스 뒤에 숨긴다.
-6. 실패를 설계한다: 무엇이 깨질 수 있나, 어떻게 감지하나, 어떻게 되돌리나(롤백·마이그레이션 경로).
-7. 신뢰 경계에서 입력을 검증하고, 권한은 최소로, 시크릿은 코드와 로그 밖에 둔다.
-8. 검증 방법을 설계에 넣는다: 무엇을 측정하면 이 설계가 맞았다고 할 수 있나.
-9. UI라면 사용성 휴리스틱 10개로 점검하고, WCAG 2.2 AA를 지키고, 빈 상태·오류 상태·로딩 상태를 포함한다.
-10. 연구·분석 설계라면 질문, 1차 지표, 분석 계획을 결과를 보기 전에 고정한다. 사후 분석은 탐색적이라고 표시한다.
+1. Keep the design document short (1 to 3 pages): background and scope, goals and non-goals, the design, the alternatives considered and why they were dropped, trade-offs, cross-cutting concerns (security, privacy, observability, cost, accessibility).
+2. Compare 2 or more alternatives on the same criteria (in a table). Put "do nothing" and "reuse what exists" among the alternatives.
+3. Start from the simplest option. Add complexity only when the need is confirmed.
+4. Record structurally important decisions (ADR): context / decision / status / consequences (including the cost you accept).
+5. Set the boundaries first: inputs, outputs, errors, invariants. Hide the implementation that is likely to change behind a small interface.
+6. Design for failure: what can break, how you detect it, how you undo it (rollback and migration paths).
+7. Validate input at trust boundaries, grant the least privilege, and keep secrets out of code and logs.
+8. Put the verification into the design: what would you measure to say that this design was right.
+9. For a UI, check it against the 10 usability heuristics, meet WCAG 2.2 AA, and include the empty, error and loading states.
+10. For a research or analysis design, fix the question, the primary measure and the analysis plan before seeing the results. Mark post-hoc analysis as exploratory.

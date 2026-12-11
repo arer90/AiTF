@@ -1,13 +1,13 @@
-# 계획 (plan)
+# Planning (plan)
 
-1. 목표를 네 가지로 적는다: 목표(무엇을 바꾸거나 알아내나) / 맥락(관련 파일·자료·오류) / 제약(지켜야 할 것) / 완료 조건(무엇이 참이면 끝인가).
-2. 비목표(Non-goals)를 적는다. 하지 않을 일이 범위를 정한다.
-3. 가정과 모르는 것을 따로 적는다. 결과를 바꾸는 가정은 진행 전에 확인한다(탐색, 안 되면 질문).
-4. 단계마다 산출물, 검증 방법(통과와 실패가 갈리는 검사), 위험 등급, 중단 조건을 적는다.
-5. 가장 불확실하고 틀리면 비싼 부분을 먼저 작게 검증한다.
-6. 사전 부검(pre-mortem): "이 계획은 실패했다"고 가정하고 가장 그럴듯한 원인 3가지와 각각의 예방책, 감지 신호를 적는다.
-7. 되돌릴 수 있는 결정은 빨리 하고 기록한다. 되돌리기 어려운 결정(삭제, 공개, 비용, 스키마·데이터 변경)은 대안 비교와 사용자 확인 뒤에 한다.
-8. 규모를 난이도에 맞춘다. 단순 사실 확인에 여러 AI와 여러 라운드를 쓰지 않는다. 계획에 호출 수와 예상 비용을 적는다.
-9. 일을 맡길 때는 역할마다 목표, 출력 형식, 쓸 도구·자료, 경계(하지 말 것)를 준다. 역할끼리 겹치지 않게 나눈다.
-10. 계획이 틀렸다는 증거가 나오면 밀어붙이지 않는다. 계획을 고치고 무엇이 왜 바뀌었는지 알린다.
-11. 같은 오류 수정은 3회, 자율 검증 반복은 5회까지. 넘으면 멈추고 보고한다.
+1. Write the goal in four parts: goal (what to change or find out) / context (related files, material, errors) / constraints (what must hold) / done-when (what must be true for the work to be finished).
+2. Write the non-goals. What you will not do sets the scope.
+3. List assumptions and unknowns separately. Check an assumption that changes the result before going on (explore; if that does not work, ask).
+4. For each step write its deliverable, how to verify it (a check that tells pass from fail), its risk level and the condition for stopping.
+5. Verify first, and on a small scale, the part that is most uncertain and most expensive if wrong.
+6. Pre-mortem: assume "this plan failed" and write the 3 most plausible causes, each with its prevention and its warning sign.
+7. Make reversible decisions quickly and record them. Make decisions that are hard to undo (deletion, publication, cost, schema or data changes) only after comparing alternatives and getting the user's confirmation.
+8. Fit the scale to the difficulty. Do not use several AIs and several rounds to check a simple fact. Write the number of calls and the expected cost in the plan.
+9. When you hand out work, give each role a goal, an output format, the tools and material to use, and boundaries (what not to do). Split the work so that roles do not overlap.
+10. When evidence shows that the plan is wrong, do not push on. Fix the plan and say what changed and why.
+11. Fix the same error at most 3 times and repeat autonomous verification at most 5 times. Beyond that, stop and report.

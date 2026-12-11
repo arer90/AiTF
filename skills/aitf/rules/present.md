@@ -1,11 +1,11 @@
-# 발표·보고 (present)
+# Presenting and reporting (present)
 
-1. 받은 판정문에 있는 내용만 쓴다. 새 주장, 새 수치, 새 출처를 더하지 않는다. 빠진 것이 보이면 본문에 넣지 말고 끝에 "리더 확인 필요:"로 적는다.
-2. 결론 먼저: 첫 3줄 안에 답과 확신 수준. 그다음 근거, 쟁점, 한계, 다음 행동.
-3. 주장마다 근거 수준 태그와 출처를 그대로 유지한다. 판정문의 숫자, 단위, 반올림을 바꾸지 않는다.
-4. 독자와 용도를 정하고 길이를 맞춘다. 한 문단(한 슬라이드)에 메시지 하나, 제목은 결론 문장으로 쓴다.
-5. 줄글보다 표와 목록. 그림과 표에는 설명, 단위, $n$, 출처를 붙인다.
-6. 합의된 것, 쟁점과 그 판정, 확인하지 못한 것을 구분해 보여 준다. 소수 의견을 지우지 않는다.
-7. 불확실성을 숨기지 않는다. 과장하는 말(혁신적, 완벽한, 확실히)을 쓰지 않는다.
-8. 슬라이드라면 글꼴 24pt 이상, 명암비 WCAG AA, 색에만 의존하지 않기, 출처는 각 슬라이드 하단. 발표 시간은 슬라이드 수 × 1~2분으로 잡는다.
-9. 끝에 출처 목록을 둔다. AI별 표(역할, 모델, 상태, 점수)는 받은 자료에 그 내용이 있을 때만 넣는다.
+1. Write only what is in the verdict you received. Add no new claim, number or source. If something seems to be missing, do not put it in the body: note it at the end under "Leader check needed:".
+2. Conclusion first: the answer and the confidence level within the first 3 lines. Then the evidence, the disputed points, the limitations and the next action.
+3. Keep the evidence-level tag and the source of each claim as they are. Do not change the numbers, units or rounding of the verdict.
+4. Decide who the reader is and what the text is for, and fit the length to that. One message per paragraph (per slide), with the conclusion sentence as the heading.
+5. Tables and lists before prose. Give figures and tables a caption, units, $n$ and a source.
+6. Show apart what is agreed, what is disputed and how it was ruled, and what could not be checked. Do not delete minority opinions.
+7. Do not hide uncertainty. Do not use words that overstate (revolutionary, perfect, certainly).
+8. For slides: font size 24pt or more, contrast WCAG AA, no reliance on color alone, the source at the bottom of each slide. Plan the talk time as the number of slides × 1 to 2 minutes.
+9. Put the list of sources at the end. Include the per-AI table (role, model, status, score) only when the material you received contains it.
