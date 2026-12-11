@@ -151,7 +151,7 @@ call() { # call <provider> <model> <effort> <prompt-file> <answer-file> <write: 
 }
 
 ask() { # ask <role> <prompt-file> <answer-file>
-  local role=$1 in=$2 out=$3 d spec p m e w= sent t n=0 rc pid
+  local role=$1 in=$2 out=$3 d spec p m e w='' sent t n=0 rc pid
   [ -r "$in" ] || { echo "FAILED $role: cannot read $in" >&2; return 2; }
   in=$(abspath "$in")
   out=$(abspath "$out")
