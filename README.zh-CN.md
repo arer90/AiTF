@@ -170,7 +170,7 @@ APPROVE 和 REJECT 要附上 `[MEASURED]` 或 `[INFERRED]`。裁决书中的主�
 ### 脚本强制执行的与仅为指令的
 
 - **由 `aitf.sh` 和各 CLI 的权限设置强制执行**：每次调用的时间限制（`AITF_TIMEOUT`）、关闭网页（`AITF_SEARCH=0`）、对等方不能写文件且只能读取项目文件夹（见“脚本”一节的表）、`claude` 和 `codex` 对等方没有 MCP 工具、含有密钥形式字符串的提示词不会发送、只有指定 `AITF_WRITE` 时才能修改文件。
-- **仅为指令，模型可能不遵守**：简短的回答（core A.0、A.2）、提示词 OUTPUT 行中写明的最大长度、轮数限制（裁决模式的 1 次追加轮、任务模式的 2 次修正轮）、`quick`、标记及其颜色、禁止称赞（A.10）、用 `fig` 要求的结果中的图。
+- **仅为指令，模型可能不遵守**：简短的回答（core A.0、A.2、A.11）、提示词 OUTPUT 行中写明的最大长度、轮数限制（裁决模式的 1 次追加轮、任务模式的 2 次修正轮）、`quick`、标记及其颜色、禁止称赞（A.10）、用 `fig` 要求的结果中的图。
 - **没有的功能**：自动缩短或摘要提示词和回答，字节数或 token 数上限。回答原样传递：技能要求宿主不得把回答重新抄写或摘要后放进提示词。 `aitf.sh run` 会按角色显示发送和接收的字节数，不统计 token 数。
 
 ### 补充的规则及来源
@@ -203,7 +203,7 @@ APPROVE 和 REJECT 要附上 `[MEASURED]` 或 `[INFERRED]`。裁决书中的主�
 
 没有来源、作为通用惯例加入的：core A.8、E.2、E.5、E.6，plan 3、5、7、10，design 6、7、8，coding 1、10、12，research 1、5、6、11、13，present 1\~3、5\~7、9。
 从作者其他标准中移入的：plan 4、11，design 10，coding 5、8、9，research 7、8、12，present 4、8。
-0.2.4 中应作者要求、在用本技能裁决自身规则之后新增的：core A.10（禁止称赞和没有依据的强调词）、E.2 的三种裁决标记（与 FEVER 的 Supported、Refuted、NotEnoughInfo 一样为三值。Thorne 2018, arXiv:1803.05355）及其在宿主报告中的颜色、`fixed:`、`Decision needed:`。
+0.2.4 中应作者要求、在用本技能裁决自身规则之后新增的：core A.10（禁止称赞和没有依据的强调词）、E.2 的三种裁决标记（与 FEVER 的 Supported、Refuted、NotEnoughInfo 一样为三值。Thorne 2018, arXiv:1803.05355）及其在宿主报告中的颜色、`fixed:`、`Decision needed:`。core A.11（宿主和后续轮次会读的回答用简洁的语气，宿主给用户的报告除外）是应作者要求，参考 caveman 项目（github.com/JuliusBrussee/caveman，Apache-2.0，措辞由 AiTF 自行撰写）和 CAVEWOMAN 研究（Adeyemi 等 2026，arXiv:2606.24083）新增的。该研究中，缩短回答使多数模型的成本下降，缩短提示词则使成本上升、准确率下降。因此 AiTF 不缩短规则和提示词。
 
 ## 安装与首次设置
 
@@ -246,6 +246,7 @@ aitf.sh roles [目录]                   角色分配表
 aitf.sh set <角色> <提供方> [模型] [effort]   在我的设置中修改角色（所有项目）
 aitf.sh set rules.<角色> <主题> ...     修改该角色接收的规则主题
 aitf.sh ping [角色 ...]                连接测试：每项设置一次简短调用
+aitf.sh ping --quiz [角色 ...]         每项设置发送 10 道有固定答案的题，用代码评分
 aitf.sh rules <角色> [目录]             该角色接收的规则
 aitf.sh ask <角色> <问题文件> <答案文件>  调用一次
 aitf.sh run <目录>                     同时调用目录中的 <角色>.prompt.md
@@ -256,6 +257,10 @@ aitf.sh render <文档>             把文档中的 aitf-fig 代码块画成 PDF
 ```
 
 `run` 为每个角色输出一行：`ok` 或 `FAILED`、提供方、模型和 effort，以及发送和接收的字节数。失败时显示 CLI 日志中最后一条含有 error、limit、denied 或 timed out 的行（没有则显示最后一行）以及日志路径。
+
+`ping --quiz` 是对一项设置的底线测试：在每次调用各自的空文件夹中、不带规则、关闭搜索，用一次调用发送 10 道有固定答案的题。代码把回答的每一行作为整体评分（正确、错误、缺失，或格式错误：值正确但带引号、加粗、大小写不同或不按题目顺序），并与系统、CLI 版本、设置和超时时间一起显示计数。只有 10 题全对且没有其他行时才是 `ok`。计数只对那台电脑和那项设置成立，不做排名。其他命令都不读取测验文件，付费设置会被跳过。
+
+新模型或 CLI 新版本发布后，先检查再使用：底线测试用 `aitf.sh ping --quiz <角色>`，为旧模型写的规则文字用 Claude Code 的 `/doctor prompt-audit ~/.claude/skills/aitf`，每改一条规则就运行一次裁决模式，因为测验不检验规则。
 
 | 环境变量 | 含义 |
 |---|---|
@@ -293,7 +298,7 @@ aitf.sh render <文档>             把文档中的 aitf-fig 代码块画成 PDF
 bash tests/test.sh
 ```
 
-用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（316 项，不调用 AI；其中需要 matplotlib 的 41 项只在 Python 3 装有 matplotlib 时运行，GitHub Actions 工作流不安装 matplotlib）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
+用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（375 项，不调用 AI；其中需要 matplotlib 的 41 项只在 Python 3 装有 matplotlib 时运行，GitHub Actions 工作流不安装 matplotlib）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
 
 用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28，从 0.2.2 那一行起为 1.5.29）：
 
@@ -318,6 +323,7 @@ bash tests/test.sh
 | 期刊图（0.2.4） | 在 macOS、Python 3.14.4、matplotlib 3.10.8 上，`render` 把测试图（一个宽 120 mm 的分图；三个分图、含全部 9 种小图形、宽 183 mm）画成嵌入字体且没有栅格图像的 PDF、文字 5\~8 pt 的 SVG 和 PNG；对超出 `width` 的图拒绝绘制，并给出所需宽度。隐藏 matplotlib 时，`detect` 和 `figbrief` 给出 Mermaid 形式，`render` 说明要安装什么，测试在跳过需要 matplotlib 的 41 项检查后通过。2026-12-12 把一个虚构的韩语请求连同 `figbrief` 的输出发送给 Codex（effort low），关闭网页搜索：1 次调用，有回答，14 秒，发送 11,688 B，接收 1,423 B。其 `aitf-fig` 代码块第一次就画成（89 x 65 mm，没有 `check` 行），五个步骤各一张卡片，各带数字和单位。粗体卡片标题中的韩文按常规字重绘制：matplotlib 只找到 Apple SD Gothic Neo 的常规字重 |
 | 图标（0.2.4） | 300 个图标都画在各自的视图框内（测试），在汇总全部图标的一张图上，带孔的图标也与原图标集一致（目视）。没有的名称生成了带相近名称的 `check` 行。2026-12-12 把同一个虚构请求连同新的指令再次发送给 Codex（effort low，关闭网页搜索）：1 次调用，有回答，16 秒，发送 11,892 B（多 204 B），接收 1,486 B。其代码块把五个步骤用 `badge=1` 到 `badge=5` 排成一行并使用 `width 183`，第一次就画成（183 x 21 mm，没有 `check` 行），但没有使用图标。在指令中把图标改为单独一行后的第二次调用（同一请求，16 秒，发送 11,958 B，接收 1,524 B）给五个步骤卡片各加了一个图标（microphone、filter、waveform、folder、document），所有名称都能找到，代码块第一次就画成（183 x 33 mm，没有 `check` 行）。把该行改为要求使用取自步骤本身的英文普通名词、并在示例中加入 `icon=intent` 和 `icon=reply` 之后的第三次调用（同一请求，17 秒，发送 12,218 B，接收 1,512 B）在意图分类和回答生成步骤上用这两个名称代替了 folder 和 document，但第 3 步用了图标集中没有的 `encoder`，结果是 4 个图标和 1 行 `check`（183 x 33 mm）。两个示例指向测试请求中的步骤，因此这次调用不能说明该行在其他主题上的效果 |
 | 项目设置与 `ollama` 输出（0.2.4） | 2026-12-12。在 `.claude/settings.json` 中放了两个写标记文件的钩子的测试项目里，`claude` 角色的 `ping`（Claude Haiku，发送 31 B，接收 3 B）在此改动前运行了两个钩子，改动后一个也没有运行。像 Codex 对等方一样加上 `--ignore-user-config` 运行 `codex exec`（未调用 AI：模型提供方指向一个未使用的本地端口），即使把项目标为已信任，也没有加载该项目的 `.codex/config.toml`，也没有启动其 MCP 服务器；不加 `--ignore-user-config` 时两者都发生了。向本地 `deepseek-r1:1.5b`（Ollama 0.21.0）发送同一个 7,890 B 的提示，改动前得到 60 行，含思考（thinking）文字和 10 行光标控制码；改动后得到两者都没有的 18 行（442 B，6 秒，答案正确） |
+| 测验与关闭 Codex 搜索（0.2.4） | 2026-12-12，macOS arm64。`ping --quiz` 中 codex gpt-6.2-astra（Codex 0.175.0）和 claude opus（Claude Code 2.1.341）均为 `correct 10`，agy 因配额错误停止。Codex 文档说明，没有 `--search` 时 Codex 仍使用缓存的网页搜索，因此 `AITF_SEARCH=0` 现在还会发送 `web_search="disabled"`：Codex 0.175.0 接受该设置（上面的测验调用就是用它运行的），而此时该工具被移除这一点依据的是文档。 |
 
 表中前 7 行是在 0.2.0 早期构建上运行的，之后没有再次运行。此后的改动通过离线测试和表中其后的各行确认。在 0.2.1 中只重新运行了其中的 `install.sh`、`detect`、`ping`，在 0.2.2 中只重新运行了 `ping` 和 0.2.2 那一行，在 0.2.3 中只重新运行了 Codex `coder` 角色的 `ping`、0.2.3 那一行和完整运行 `/deep_judge` 的那一行，在 0.2.4 中只重新运行了 Codex `coder` 角色的 `ping` 和 0.2.4 的各行。
 

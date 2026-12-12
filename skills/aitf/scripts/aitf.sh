@@ -6,6 +6,7 @@
 #   aitf.sh set <role> <provider> [model] [effort]   change a role in your settings (every project)
 #   aitf.sh set rules.<role> <topic> ...  change the rule topics a role receives
 #   aitf.sh ping [role ...]               connection test: one short call per distinct setting
+#   aitf.sh ping --quiz [role ...]        10 questions with fixed answers per distinct setting, each reply line graded by code
 #   aitf.sh rules <role> [dir]            the rules text that <role> receives
 #   aitf.sh ask <role> <prompt> <answer>  one call
 #   aitf.sh run <dir>                     every <role>.prompt.md in <dir>, in parallel -> <role>.answer.md
@@ -195,6 +196,8 @@ call() { # call <provider> <model> <effort> <prompt-file> <answer-file> <write: 
         set -- -c 'default_permissions="aitf"' \
           -c 'permissions.aitf.filesystem={":minimal"="read",":slash_tmp"="deny",":tmpdir"="deny",":workspace_roots"={"."="read"}}'
       fi
+      # Without --search Codex keeps its default cached web search, so web off needs this setting too.
+      [ -n "$search" ] || set -- "$@" -c 'web_search="disabled"'
       exec codex $search exec --skip-git-repo-check --ignore-user-config --disable plugins --disable apps "$@" \
         ${m:+-m "$m"} ${e:+-c "model_reasoning_effort=\"$e\""} -o "$out" - <"$in" >"$out.log" 2>&1 ;;
     agy)
@@ -516,9 +519,53 @@ set_conf() { # set_conf <key> <value...>: write "<key> = <value>" to the user's 
   echo "saved: $k = $*  ($f)"
 }
 
-ping() { # ping [role ...]: one short call per distinct setting, without rules or web search
-  local d r spec seen="|" rc=0
+grade() { # grade <key> <answer>: "correct N, wrong N, missing N, format N, extra lines N", then each item not correct
+  # The whole field after "Q<n>:" is graded, so "APPROVE, actually REJECT" is wrong; the right value with quotes,
+  # bold, a final period, another case or out of item order is a format error. Spaces and blank lines do not count.
+  # Exit 0 only when every item is correct and no other line came back. Control characters print as "?".
+  awk -F'\t' -v cc='[\001-\037\177]' '
+    FNR == NR { key[$1] = $2; pos[$1] = ++n; id[n] = $1; next }
+    {
+      t = $0
+      sub(/\r$/, "", t); sub(/^[ \t]+/, "", t); sub(/[ \t]+$/, "", t)
+      if (t == "") next
+      u = t; sub(/^[-+>#]+[ \t]*/, "", u); q = ""
+      if (match(t, /^Q[0-9]+:/)) { q = substr(t, 1, RLENGTH - 1); b = 1 }
+      else if (match(u, /^[*`]*Q[0-9]+[*` \t]*[:.)-][*`]*/)) { q = substr(u, 1, RLENGTH); gsub(/[^Q0-9]/, "", q); t = u; b = 0 }
+      if (!(q in key) || (q in got)) { extra++; next }
+      got[q] = substr(t, RLENGTH + 1); bare[q] = b
+      if (pos[q] < last) late[q] = 1; else last = pos[q]
+    }
+    END {
+      for (i = 1; i <= n; i++) {
+        q = id[i]
+        if (!(q in got)) { miss++; out = out q " missing\n"; continue }
+        v = got[q]; sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
+        if (bare[q] && !late[q] && v == key[q]) { right++; continue }
+        w = v # strip a final period and quotes or marks around the value, in any order
+        do { p = w; sub(/[.]$/, "", w); sub(/^("|'\''|`|\*|“|”|‘|’)+/, "", w); sub(/("|'\''|`|\*|“|”|‘|’)+$/, "", w)
+          sub(/^[ \t]+/, "", w); sub(/[ \t]+$/, "", w) } while (w != p)
+        s = v; gsub(cc, "?", s)
+        if (toupper(w) == toupper(key[q])) { form++; out = out q " format: " s (late[q] ? " (out of order)" : "") "\n" }
+        else { bad++; out = out q " wrong: " s "\n" }
+      }
+      printf "correct %d, wrong %d, missing %d, format %d, extra lines %d\n%s", right, bad, miss, form, extra, out
+      exit (right == n && extra == 0 ? 0 : 1)
+    }' "$1" "$2"
+}
+
+ping() { # ping [--quiz] [role ...]: one short call per distinct setting, without rules or web search
+  local d w q='' r spec seen="|" rc=0 f code msg v g s
+  if [ "${1:-}" = --quiz ]; then
+    shift
+    q=$SKILL/quiz/v1 # only the shipped quiz: a project or the user's folder never supplies the key
+    if [ ! -r "$q.md" ] || [ ! -r "$q.key" ]; then echo "no quiz at $q.md" >&2; return 2; fi
+  fi
   d=$(mktemp -d "${TMPDIR:-/tmp}/aitf-ping.XXXXXX") || return 2
+  if [ -n "$q" ]; then
+    echo "quiz v1: $(grep -c . "$q.key") items, one call per setting, each reply line graded by code; the counts hold for this computer and these settings only"
+    echo "$(uname -s) $(uname -m); no rules sent; search off (agy keeps its web search); timeout ${AITF_TIMEOUT:-180} s"
+  fi
   # shellcheck disable=SC2046 # role names are single words, one per line: splitting them is intended
   [ $# -gt 0 ] || set -- $(role_names "")
   for r in "$@"; do
@@ -530,14 +577,42 @@ ping() { # ping [role ...]: one short call per distinct setting, without rules o
     if paid $spec; then echo "skipped $r  ($spec: paid, never called by ping)"; continue; fi
     case $seen in *"|$spec|"*) echo "same    $r  ($spec)"; continue ;; esac
     seen="$seen$spec|"
-    echo "Reply with the single word OK." >"$d/$r.prompt.md"
-    # The call looks up its setting here first: the one checked above, not a roles.conf above the temp folder.
-    printf '%s = %s\n' "$r" "$spec" >>"$d/roles.conf"
+    # Each quiz call gets an empty folder of its own, where a peer finds neither the key, a project's files nor another
+    # call's answer: the folder that holds a .aitf becomes the call's directory.
+    w=$d
+    [ -z "$q" ] || w=$d/$r/.aitf/quiz
+    # The setting is written before the prompt, so no prompt goes out without it. The call looks up its setting here
+    # first: the one checked above, not a roles.conf above the temp folder.
+    { mkdir -p "$w" && printf '%s = %s\n' "$r" "$spec" >>"$w/roles.conf" &&
+      if [ -n "$q" ]; then cp "$q.md" "$w/$r.prompt.md"; else echo "Reply with the single word OK." >"$w/$r.prompt.md"; fi; } ||
+      { echo "FAILED  $r  could not write the call's files"; rc=1; }
   done
   NORULES=1
   AITF_SEARCH=0
   AITF_TIMEOUT=${AITF_TIMEOUT:-180}
-  if ls "$d"/*.prompt.md >/dev/null 2>&1; then run "$d" || rc=1; fi
+  if [ -z "$q" ]; then
+    if ls "$d"/*.prompt.md >/dev/null 2>&1; then run "$d" || rc=1; fi
+  else
+    AITF_READ='' AITF_WRITE='' # the default read limits keep each peer inside its own empty folder
+    for w in "$d"/*/.aitf/quiz; do
+      if [ -d "$w" ]; then run "$w" >/dev/null & fi
+    done
+    wait
+    for f in "$d"/*/.aitf/quiz/*.prompt.md; do
+      [ -e "$f" ] || continue
+      w=${f%/*}
+      r=$(basename "$f" .prompt.md)
+      code=1 msg="FAILED $r no status file" # kept when the call wrote no status
+      { read -r code; read -r msg; } 2>/dev/null <"$w/$r.status"
+      if [ "$code" != 0 ]; then echo "FAILED  $r  ${msg#FAILED "$r"}"; rc=1; continue; fi
+      spec=$(spec_of "$r" "$w")
+      quick sh -c '"$1" --version >"$2" 2>&1' _ "${spec%% *}" "$w/$r.version"
+      v=$(grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' "$w/$r.version" 2>/dev/null | head -n 1)
+      if g=$(grade "$q.key" "$w/$r.answer.md"); then s=ok; else s=check; rc=1; fi
+      printf '%-7s %s  (%s)  %s  %s\n' "$s" "$r" "$spec" "${v:--}" "$(printf '%s\n' "$g" | head -n 1)"
+      printf '%s\n' "$g" | sed -n '2,$p' | sed "s/^/  $r /"
+    done
+  fi
   rm -rf "$d"
   return $rc
 }

@@ -170,7 +170,7 @@ APPROVE and REJECT come with `[MEASURED]` or `[INFERRED]`. In a verdict the clai
 ### What the script enforces and what is only an instruction
 
 - **Enforced by `aitf.sh` and the CLIs' permission settings**: the time limit per call (`AITF_TIMEOUT`), web off (`AITF_SEARCH=0`), peers that cannot write files and read only the project folder (table under Script), no MCP tools for `claude` and `codex` peers, a prompt with key-shaped text is not sent, file edits only with `AITF_WRITE`.
-- **Instructions only, which a model can ignore**: short answers (core A.0, A.2), the maximum length that a prompt names in its OUTPUT line, the limit on rounds (one extra round in judge mode, two fix rounds in task mode), `quick`, the marks and their colors, no praise (A.10), the figures that `fig` asks for in the result.
+- **Instructions only, which a model can ignore**: short answers (core A.0, A.2, A.11), the maximum length that a prompt names in its OUTPUT line, the limit on rounds (one extra round in judge mode, two fix rounds in task mode), `quick`, the marks and their colors, no praise (A.10), the figures that `fig` asks for in the result.
 - **Not there**: automatic shortening or summarizing of prompts and answers, and a cap on bytes or tokens. Answers are passed on whole: the skill tells the host never to retype or summarize an answer into a prompt. `aitf.sh run` prints the bytes sent and received per role; it does not count tokens.
 
 ### Added rules and their sources
@@ -203,7 +203,7 @@ A.0 to A.7, B-0 and B in `core.md` are the author's own standards, translated fr
 
 Added as common practice, without a source: core A.8, E.2, E.5, E.6; plan 3, 5, 7, 10; design 6, 7, 8; coding 1, 10, 12; research 1, 5, 6, 11, 13; present 1 to 3, 5 to 7, 9.
 Taken from the author's other standards: plan 4, 11; design 10; coding 5, 8, 9; research 7, 8, 12; present 4, 8.
-Added in 0.2.4 at the author's request, after this skill judged its own rules: core A.10 (no praise, no unsupported intensifiers), the three verdict marks in E.2 (three values, like the labels Supported, Refuted and NotEnoughInfo of FEVER, Thorne 2018, arXiv:1803.05355) with their colors in the host's report, `fixed:` and `Decision needed:`.
+Added in 0.2.4 at the author's request, after this skill judged its own rules: core A.10 (no praise, no unsupported intensifiers), the three verdict marks in E.2 (three values, like the labels Supported, Refuted and NotEnoughInfo of FEVER, Thorne 2018, arXiv:1803.05355) with their colors in the host's report, `fixed:` and `Decision needed:`. Core A.11 (a terse voice in answers that the host and later rounds read, not in the host's report) was added at the author's request after the caveman project (github.com/JuliusBrussee/caveman, Apache-2.0; the wording is AiTF's own) and the CAVEWOMAN study (Adeyemi et al. 2026, arXiv:2606.24083): there, shorter answers cut cost on most models, and shorter prompts raised cost and lowered accuracy, so AiTF shortens neither its rules nor its prompts.
 
 ## Install and first setup
 
@@ -246,6 +246,7 @@ aitf.sh roles [dir]                   who plays which role
 aitf.sh set <role> <provider> [model] [effort]   change a role in your settings (every project)
 aitf.sh set rules.<role> <topic> ...  change the rule topics a role receives
 aitf.sh ping [role ...]               connection test: one short call per setting
+aitf.sh ping --quiz [role ...]        10 questions with fixed answers per setting, graded by code
 aitf.sh rules <role> [dir]            the rules that role receives
 aitf.sh ask <role> <prompt> <answer>  one call
 aitf.sh run <dir>                     call every <role>.prompt.md in the folder at the same time
@@ -256,6 +257,10 @@ aitf.sh render <document>             draw the aitf-fig blocks of a document as 
 ```
 
 `run` prints one line per role: `ok` or `FAILED`, the provider, model and effort, and the bytes sent and received. For a failure it shows the last line of the CLI's log that names an error, a limit, a denial or a timeout (else the last line), and the path of the log.
+
+`ping --quiz` is a floor test of a setting: one call with 10 questions that have fixed answers, without rules, with search off, in an empty folder of its own. Code grades each reply line as a whole (correct, wrong, missing, or format: the right value with quotes, bold, another case or out of item order) and prints the counts with the system, CLI version, setting and time limit; a call is `ok` only when all 10 are correct and no other line came back. The counts hold for that computer and setting only and rank nothing. No other command reads the quiz files, and paid settings are skipped.
+
+When a new model or a new CLI version arrives, check it before relying on it: `aitf.sh ping --quiz <role>` for the floor; in Claude Code, `/doctor prompt-audit ~/.claude/skills/aitf` for rule text written for older models; and one judge run for each rule you change, because the quiz does not test the rules.
 
 | Environment variable | Meaning |
 |---|---|
@@ -293,7 +298,7 @@ Project settings: a `claude` peer reads only your user settings (`--setting-sour
 bash tests/test.sh
 ```
 
-It checks `aitf.sh` and `install.sh` with stub CLIs (316 checks, no AI is called; the 41 that need matplotlib run only where Python 3 has it, and the GitHub Actions workflow does not install it). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
+It checks `aitf.sh` and `install.sh` with stub CLIs (375 checks, no AI is called; the 41 that need matplotlib run only where Python 3 has it, and the GitHub Actions workflow does not install it). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
 
 Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, and 1.5.29 from the 0.2.2 row on):
 
@@ -318,6 +323,7 @@ Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2
 | Journal figures (0.2.4) | On macOS with Python 3.14.4 and matplotlib 3.10.8, `render` drew the test figures (one panel 120 mm wide; three panels with all 9 glyphs, 183 mm wide) as PDF with embedded fonts and no raster image, SVG with text from 5 to 8 pt, and PNG; it refused a figure wider than its `width` and named the width needed. With matplotlib hidden, `detect` and `figbrief` gave the Mermaid form, `render` said what to install, and the tests passed with the 41 checks that need matplotlib skipped. On 2026-12-12, one made-up request in Korean with the `figbrief` output went to Codex (effort low) with web search off: answered in one call, 14 s, 11,688 B sent, 1,423 B received. Its `aitf-fig` block drew on the first try (89 x 65 mm, no `check` line), with one card for each of the five steps, each with its numbers and units. Korean letters in the bold card titles were drawn in the regular weight: matplotlib found only the regular face of Apple SD Gothic Neo |
 | Icons (0.2.4) | All 300 icons drew inside their view boxes (test), and on a sheet of all of them they looked as in their sets, holes included (by eye). A name that is not there gave a `check` line with the close names. On 2026-12-12 the same made-up request went to Codex again (effort low, web search off) with the new brief: answered in one call, 16 s, 11,892 B sent (204 B more), 1,486 B received. Its block put the five steps in one row with `badge=1` to `badge=5` and `width 183`, and drew on the first try (183 x 21 mm, no `check` line), but it used no icon. A second call, after the icon became its own instruction line in the brief (same request, 16 s, 11,958 B sent, 1,524 B received), put an icon on each of the five step cards (microphone, filter, waveform, folder, document); every name was found, and the block drew on the first try (183 x 33 mm, no `check` line). A third call, after the line asked for a plain English noun from the step itself, with `icon=intent` and `icon=reply` among its examples (same request, 17 s, 12,218 B sent, 1,512 B received), used those two names on the intent and reply steps instead of folder and document, but named step 3 `encoder`, which the set does not have: four icons and one `check` line (183 x 33 mm). Both examples name steps of the test request, so this call does not show how the line works on another subject |
 | Project settings and `ollama` output (0.2.4) | On 2026-12-12. In a test project whose `.claude/settings.json` had two hooks that write a marker file, `ping` of a `claude` role (Claude Haiku, 31 B sent, 3 B received) ran both hooks before this change and neither after it. `codex exec` with `--ignore-user-config`, as Codex peers are run (no AI call: the model provider pointed at an unused local port) did not load the project's `.codex/config.toml` or start its MCP server, even with the project marked trusted; without `--ignore-user-config` it did both. The same 7,890 B prompt to a local `deepseek-r1:1.5b` (Ollama 0.21.0) gave 60 lines before, with the thinking text and 10 lines of cursor codes, and 18 lines with neither after (442 B, 6 s, the correct answer) |
+| Quiz and Codex search off (0.2.4) | On 2026-12-12, macOS arm64. `ping --quiz` gave `correct 10` to codex gpt-6.2-astra (Codex 0.175.0) and claude opus (Claude Code 2.1.341); agy stopped with its quota error. Codex's docs say that without `--search` Codex keeps a cached web search, so `AITF_SEARCH=0` now also sends `web_search="disabled"`: Codex 0.175.0 takes it (the quiz call above ran with it), and that the tool is then gone rests on the docs. |
 
 The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the rows after those. For 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again; for 0.2.2, only `ping` and the 0.2.2 row; for 0.2.3, only `ping` of the Codex `coder` role, the 0.2.3 row and the full `/deep_judge` row; for 0.2.4, only `ping` of the Codex `coder` role and the 0.2.4 rows.
 

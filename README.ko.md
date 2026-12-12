@@ -170,7 +170,7 @@ APPROVE와 REJECT에는 `[MEASURED]`나 `[INFERRED]`가 함께 붙습니다. 판
 ### 스크립트가 강제하는 것과 지시일 뿐인 것
 
 - **`aitf.sh`와 각 CLI의 권한 설정이 강제하는 것**: 호출당 시간 제한(`AITF_TIMEOUT`), 웹 끄기(`AITF_SEARCH=0`), 피어는 파일을 쓰지 못하고 프로젝트 폴더만 읽음(스크립트 절의 표), `claude`·`codex` 피어에 MCP 도구 없음, 키 모양 문자열이 든 프롬프트는 보내지 않음, 파일 수정은 `AITF_WRITE`를 줄 때만.
-- **지시일 뿐이라 모델이 어길 수 있는 것**: 짧은 답(core A.0, A.2), 프롬프트의 OUTPUT 줄에 적는 최대 길이, 라운드 수 제한(판정 모드의 추가 라운드 1회, 작업 모드의 수정 라운드 2회), `quick`, 표시와 그 색, 칭찬 금지(A.10), `fig`로 요청하는 결과물 안의 그림.
+- **지시일 뿐이라 모델이 어길 수 있는 것**: 짧은 답(core A.0, A.2, A.11), 프롬프트의 OUTPUT 줄에 적는 최대 길이, 라운드 수 제한(판정 모드의 추가 라운드 1회, 작업 모드의 수정 라운드 2회), `quick`, 표시와 그 색, 칭찬 금지(A.10), `fig`로 요청하는 결과물 안의 그림.
 - **없는 것**: 프롬프트와 답을 자동으로 줄이거나 요약하는 기능, 바이트·토큰 상한. 답은 통째로 넘깁니다. 스킬은 호스트에게 답을 프롬프트에 다시 쓰거나 요약해 넣지 말라고 지시합니다. `aitf.sh run`은 역할별로 보낸 바이트와 받은 바이트를 보여 주고, 토큰은 세지 않습니다.
 
 ### 보완한 규칙과 출처
@@ -203,7 +203,7 @@ APPROVE와 REJECT에는 `[MEASURED]`나 `[INFERRED]`가 함께 붙습니다. 판
 
 출처 없이 일반 관행으로 넣은 것: core A.8·E.2·E.5·E.6, plan 3·5·7·10, design 6·7·8, coding 1·10·12, research 1·5·6·11·13, present 1\~3·5\~7·9.
 작성자의 다른 기준에서 옮긴 것: plan 4·11, design 10, coding 5·8·9, research 7·8·12, present 4·8.
-0.2.4에서 작성자의 요청으로, 이 스킬로 자기 규칙을 판정한 뒤 더한 것: core A.10(칭찬과 근거 없는 강조어 금지), E.2의 판정 표시 세 가지(FEVER의 Supported, Refuted, NotEnoughInfo처럼 세 값. Thorne 2018, arXiv:1803.05355)와 호스트 보고에서 쓰는 그 색, `fixed:`, `Decision needed:`.
+0.2.4에서 작성자의 요청으로, 이 스킬로 자기 규칙을 판정한 뒤 더한 것: core A.10(칭찬과 근거 없는 강조어 금지), E.2의 판정 표시 세 가지(FEVER의 Supported, Refuted, NotEnoughInfo처럼 세 값. Thorne 2018, arXiv:1803.05355)와 호스트 보고에서 쓰는 그 색, `fixed:`, `Decision needed:`. core A.11(호스트와 다음 라운드가 읽는 답은 짧은 말투로. 호스트의 보고는 제외)은 작성자의 요청으로 caveman 프로젝트(github.com/JuliusBrussee/caveman, Apache-2.0. 문구는 AiTF가 새로 씀)와 CAVEWOMAN 연구(Adeyemi 외 2026, arXiv:2606.24083)를 바탕으로 더했습니다. 이 연구에서 답을 줄이면 대부분의 모델에서 비용이 줄었고, 프롬프트를 줄이면 비용이 늘고 정확도가 떨어졌습니다. 그래서 AiTF는 규칙과 프롬프트를 줄이지 않습니다.
 
 ## 설치와 첫 설정
 
@@ -246,6 +246,7 @@ aitf.sh roles [폴더]                   역할 배정표
 aitf.sh set <역할> <제공자> [모델] [effort]   내 설정에서 역할 바꾸기 (모든 프로젝트)
 aitf.sh set rules.<역할> <주제> ...     그 역할이 받을 규칙 주제 바꾸기
 aitf.sh ping [역할 ...]                연결 시험: 설정마다 짧은 호출 한 번
+aitf.sh ping --quiz [역할 ...]         정답이 정해진 문제 10개를 설정마다 보내 코드로 채점
 aitf.sh rules <역할> [폴더]             그 역할이 받는 규칙
 aitf.sh ask <역할> <질문 파일> <답 파일>  한 번 호출
 aitf.sh run <폴더>                     폴더의 <역할>.prompt.md를 동시에 호출
@@ -256,6 +257,10 @@ aitf.sh render <문서>             문서의 aitf-fig 블록을 PDF, SVG, PNG�
 ```
 
 `run`은 역할마다 한 줄을 냅니다: `ok` 또는 `FAILED`, 제공자·모델·effort, 보낸 바이트와 받은 바이트. 실패하면 CLI 로그에서 error, limit, denied, timed out이 들어 있는 마지막 줄(없으면 마지막 줄)과 로그 경로를 보여 줍니다.
+
+`ping --quiz`는 설정 하나의 최저선 시험입니다. 정답이 정해진 문제 10개를 규칙 없이, 검색을 끄고, 호출마다 따로 둔 빈 폴더에서 한 번의 호출로 보냅니다. 답의 줄마다 통째로 코드가 채점하고(맞음, 틀림, 빠짐, 형식 오류: 맞는 값에 따옴표·굵은 글씨·다른 대소문자·문제 순서와 다른 자리), 개수를 시스템·CLI 버전·설정·제한 시간과 함께 보여 줍니다. 10개가 모두 맞고 다른 줄이 없을 때만 `ok`입니다. 개수는 그 컴퓨터와 그 설정에서만 맞고, 순위를 매기지 않습니다. 다른 명령은 퀴즈 파일을 읽지 않고, 유료 설정은 건너뜁니다.
+
+새 모델이나 CLI 새 버전이 나오면 쓰기 전에 확인합니다. 최저선은 `aitf.sh ping --quiz <역할>`, 옛 모델에 맞춰 쓴 규칙 문구는 Claude Code의 `/doctor prompt-audit ~/.claude/skills/aitf`, 규칙을 바꾸면 바꾼 규칙마다 판정 모드 실행 한 번입니다. 퀴즈는 규칙을 시험하지 않기 때문입니다.
 
 | 환경 변수 | 뜻 |
 |---|---|
@@ -293,7 +298,7 @@ aitf.sh render <문서>             문서의 aitf-fig 블록을 PDF, SVG, PNG�
 bash tests/test.sh
 ```
 
-가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(316개 항목, AI를 호출하지 않음. matplotlib이 필요한 41개 항목은 Python 3에 matplotlib이 있을 때만 실행되며, GitHub Actions 워크플로는 matplotlib을 설치하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
+가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(375개 항목, AI를 호출하지 않음. matplotlib이 필요한 41개 항목은 Python 3에 matplotlib이 있을 때만 실행되며, GitHub Actions 워크플로는 matplotlib을 설치하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
 
 실제 CLI로 확인한 것 (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, 0.2.2 줄부터는 1.5.29):
 
@@ -318,6 +323,7 @@ bash tests/test.sh
 | 저널 그림 (0.2.4) | macOS, Python 3.14.4, matplotlib 3.10.8에서 `render`가 테스트 그림(너비 120 mm의 패널 하나, 글리프 9종이 모두 든 너비 183 mm의 패널 셋)을 글꼴이 들어 있고 래스터 이미지가 없는 PDF, 글자 5\~8 pt의 SVG, PNG로 그렸고, `width`를 넘는 그림은 필요한 너비를 알리며 거부했음. matplotlib을 숨기면 `detect`와 `figbrief`는 Mermaid 쪽이 되었고, `render`는 설치할 것을 알렸으며, matplotlib이 필요한 41개 항목을 건너뛰고 테스트가 통과했음. 2026-12-12에 지어낸 한국어 요청 하나를 `figbrief` 출력과 함께 Codex(effort low)에 보냄. 웹 검색 끔: 1회 호출로 응답, 14초, 보낸 양 11,688 B, 받은 양 1,423 B. 그 `aitf-fig` 블록은 처음에 바로 그려졌고(89 x 65 mm, `check` 줄 없음), 다섯 단계마다 카드가 하나씩 숫자, 단위와 함께 있었음. 굵은 카드 제목 안의 한글은 보통 굵기로 그려졌음: matplotlib이 Apple SD Gothic Neo의 보통 굵기만 찾음 |
 | 아이콘 (0.2.4) | 아이콘 300개가 모두 자기 보기 상자 안에 그려졌고(테스트), 전부를 모아 그린 시트에서 구멍이 있는 것까지 원래 세트처럼 보였음(눈으로 확인). 없는 이름은 비슷한 이름과 함께 `check` 줄이 되었음. 2026-12-12에 같은 지어낸 요청을 새 지시와 함께 Codex(effort low, 웹 검색 끔)에 다시 보냄: 1회 호출로 응답, 16초, 보낸 양 11,892 B(204 B 늘어남), 받은 양 1,486 B. 그 블록은 다섯 단계에 `badge=1`부터 `badge=5`까지 붙여 한 줄에 놓고 `width 183`을 썼으며 처음에 바로 그려졌지만(183 x 21 mm, `check` 줄 없음), 아이콘은 쓰지 않았음. 지시에서 아이콘을 따로 된 한 줄로 바꾼 뒤의 두 번째 호출(같은 요청, 16초, 보낸 양 11,958 B, 받은 양 1,524 B)은 다섯 단계 카드마다 아이콘을 하나씩 달았고(microphone, filter, waveform, folder, document), 이름은 모두 찾았으며 블록은 처음에 바로 그려졌음(183 x 33 mm, `check` 줄 없음). 그 줄을 단계 자체에서 고른 평범한 영어 명사를 쓰라고 바꾸고 예에 `icon=intent`와 `icon=reply`를 넣은 뒤의 세 번째 호출(같은 요청, 17초, 보낸 양 12,218 B, 받은 양 1,512 B)은 의도 분류와 응답 생성 단계에 folder와 document 대신 이 두 이름을 썼지만, 3단계에는 세트에 없는 `encoder`를 써서 아이콘 4개와 `check` 줄 1개가 나왔음(183 x 33 mm). 두 예가 시험 요청의 단계를 가리키므로, 이 호출은 다른 주제에서 그 줄이 어떻게 작동하는지 보여 주지 않음 |
 | 프로젝트 설정과 `ollama` 출력 (0.2.4) | 2026-12-12. 표식 파일을 쓰는 훅 두 개를 `.claude/settings.json`에 둔 시험 프로젝트에서, `claude` 역할의 `ping`(Claude Haiku, 보냄 31 B, 받음 3 B)은 이 변경 전에는 두 훅을 모두 실행했고 변경 후에는 하나도 실행하지 않았습니다. Codex 피어처럼 `--ignore-user-config`를 붙여 실행한 `codex exec`(AI 호출 없음: 모델 공급자를 쓰지 않는 로컬 포트로 지정)는 프로젝트를 신뢰한 상태로 표시해도 그 프로젝트의 `.codex/config.toml`을 불러오지 않았고 MCP 서버도 띄우지 않았습니다. `--ignore-user-config` 없이는 둘 다 했습니다. 로컬 `deepseek-r1:1.5b`(Ollama 0.21.0)에 같은 7,890 B 프롬프트를 보내자, 변경 전에는 생각(thinking) 글과 커서 제어 코드 10줄이 든 60줄, 변경 후에는 둘 다 없는 18줄이 나왔습니다(442 B, 6초, 정답) |
+| 퀴즈와 Codex 검색 끄기 (0.2.4) | 2026-12-12, macOS arm64. `ping --quiz`에서 codex gpt-6.2-astra(Codex 0.175.0)와 claude opus(Claude Code 2.1.341)가 `correct 10`이었고, agy는 사용 한도 오류로 멈췄습니다. Codex 문서에 따르면 `--search`가 없어도 Codex는 캐시 웹 검색을 쓰므로, 이제 `AITF_SEARCH=0`은 `web_search="disabled"`도 보냅니다. Codex 0.175.0은 이 설정을 받았고(위 퀴즈 호출이 이 설정으로 실행됨), 그때 도구가 빠진다는 점은 문서에 근거합니다. |
 
 표의 처음 7줄은 0.2.0 초기 빌드에서 실행했고 그 뒤로 다시 실행하지 않았습니다. 이후 변경은 오프라인 테스트와 표의 그다음 줄들로 확인했습니다. 0.2.1에서는 그중 `install.sh`, `detect`, `ping`만, 0.2.2에서는 `ping`과 0.2.2 줄만, 0.2.3에서는 Codex `coder` 역할의 `ping`, 0.2.3 줄, `/deep_judge` 전체 실행 줄만, 0.2.4에서는 Codex `coder` 역할의 `ping`과 0.2.4 줄들만 다시 실행했습니다.
 

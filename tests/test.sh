@@ -19,6 +19,7 @@ case "$*" in # a status command is the whole command line; a prompt passed as an
     echo "      --nowordwrap               Don't wrap words to the next line automatically"
     [ -n "${STUB_OLD_OLLAMA:-}" ] || echo "      --hidethinking             Hide thinking output (if provided)"
     exit 0 ;;
+  --version) echo "$name 9.8.7"; exit 0 ;;
 esac
 for a in "$@"; do
   [ "$prev" = "-o" ] && out=$a
@@ -34,6 +35,10 @@ mark=${mark:-nomark}
 printf '%s\n' "$@" >"$CALLS/$mark.args"
 printf '%s\n' "$prompt" >"$CALLS/$mark.prompt"
 pwd -P >"$CALLS/$mark.cwd"
+if [ -n "${STUB_FIND:-}" ]; then # what the call could read in its folder
+  find . -type f | sort >"$CALLS/$mark.files"
+  grep -rlF -- "$STUB_FIND" . >"$CALLS/$mark.found" 2>/dev/null
+fi
 printf 'GIT_CONFIG_GLOBAL=%s\n' "${GIT_CONFIG_GLOBAL-}" >"$CALLS/$mark.env"
 case $prompt in *STUB-SLEEP*) exec sleep 20 ;; esac
 case $prompt in *STUB-FAIL*) echo "boom" >&2; exit 3 ;; esac
@@ -41,6 +46,11 @@ case $prompt in *STUB-LIMIT*) printf '%s\n' "ERROR: You have hit your usage limi
 case $prompt in *STUB-EMPTY*) exit 0 ;; esac
 case $prompt in *STUB-DENIED*) echo "tool denied" >&2; exit 0 ;; esac
 case $prompt in *STUB-PATH*) mark="$mark at $(pwd -P)/src/a.py" ;; esac
+case $prompt in *"AiTF quiz"*) if [ -n "${STUB_QUIZ:-}" ]; then # the canned answer; @CWD@ becomes the call's folder
+  a=$(sed "s#@CWD@#$(pwd -P)#g" "$STUB_QUIZ")
+  if [ -n "$out" ]; then printf '%s\n' "$a" >"$out"; else printf '%s\n' "$a"; fi
+  exit 0
+fi ;; esac
 if [ -n "$out" ]; then echo "answer from $name for $mark" >"$out"; else echo "answer from $name for $mark"; fi
 EOF
 chmod +x "$T/bin/claude"
@@ -98,6 +108,7 @@ ok "codex: the profile lets commands read the project directory and system paths
 ok "codex: the older sandbox flag is not passed along with the profile" no arg MARK-coder -s
 ok "codex: git gets an empty global config, because the profile hides ~/.gitconfig" has "$CALLS/MARK-coder.env" "GIT_CONFIG_GLOBAL=/dev/null"
 ok "codex: web search on by default" arg MARK-coder --search
+ok "codex: while search is on, Codex's search setting is left alone" no arg MARK-coder 'web_search="disabled"'
 ok "codex: prompt comes from stdin" arg MARK-coder -
 ok "agy: --model gemini-4-neon-high" arg MARK-researcher gemini-4-neon-high
 ok "agy: --sandbox" arg MARK-researcher --sandbox
@@ -227,6 +238,7 @@ AITF_WRITE="coder" AITF_SEARCH=0 "$SH" run "$R" >/dev/null
 ok "write: codex gets workspace-write" arg MARK-coder workspace-write
 ok "write: the older sandbox is used, without the profile" no arg MARK-coder 'default_permissions="aitf"'
 ok "search: AITF_SEARCH=0 turns it off" no arg MARK-coder --search
+ok "search: and turns off Codex's default cached search too" arg MARK-coder 'web_search="disabled"'
 ok "search: AITF_SEARCH=0 leaves claude the file tools only" arg MARK-noweb 'Read,Grep,Glob'
 ok "search: AITF_SEARCH=0 pre-approves nothing for claude" no arg MARK-noweb --allowedTools
 R=runs/r9
@@ -348,6 +360,7 @@ out=$("$SH" ping coder 2>&1)
 ok "ping: the role answers" row "$out" '^ok +coder'
 ok "ping: no rules are sent" no has "$CALLS/nomark.prompt" "(core)"
 ok "ping: web search is off" no arg nomark --search
+ok "ping: and Codex's default cached search too" arg nomark 'web_search="disabled"'
 "$SH" set twin codex - low >/dev/null
 "$SH" set deep gdr >/dev/null
 "$SH" set bad ollama >/dev/null
@@ -504,7 +517,13 @@ RULES="$REPO/skills/aitf/rules"
 hangul=$(printf '[\352-\355][\200-\277][\200-\277]') # the UTF-8 bytes of a Hangul syllable
 numbered() { grep -cE '^[0-9]+\. ' "$RULES/$1.md"; }
 ok "rules: the shipped rule files hold no Korean text" no env LC_ALL=C grep -q -- "$hangul" "$RULES"/core.md "$RULES"/plan.md "$RULES"/design.md "$RULES"/coding.md "$RULES"/research.md "$RULES"/present.md
-ok "rules: core keeps A.0 to A.10, B-0 1 to 4 and E.1 to E.7" [ "$(numbered core)" -eq 22 ]
+ok "rules: core keeps A.0 to A.11, B-0 1 to 4 and E.1 to E.7" [ "$(numbered core)" -eq 23 ]
+ok "rules: A.11 asks for a terse voice in answers to the host or another AI, not in the host's report" has "$RULES/core.md" "11. Terse voice in answers to the host or another AI (not in the host's report to the user)"
+ok "rules: A.11 leaves A.1 and A.10 in force" has "$RULES/core.md" "A.1 and A.10 still hold."
+ok "rules: A.11 keeps full sentences where a fragment could mislead or is kept" has "$RULES/core.md" "Full sentences for questions, warnings, irreversible steps, step order and text kept as a document, comment or commit."
+ok "rules: coding shows a change as its changed lines with context" has "$RULES/coding.md" "changed lines with 1-2 lines of context"
+ok "rules: core.md grows by at most 450 bytes over its size before A.11 (7,686)" [ "$(wc -c <"$RULES/core.md")" -le 8136 ]
+ok "rules: coding.md grows by at most 150 bytes (1,592 before)" [ "$(wc -c <"$RULES/coding.md")" -le 1742 ]
 ok "rules: the topic files keep their rule numbers" [ "$(numbered plan) $(numbered design) $(numbered coding) $(numbered research) $(numbered present)" = "11 10 12 13 9" ]
 
 # 19. verdict marks and evidence tags: one fixed English spelling, color only in the host's report, and the older marks are gone
@@ -841,6 +860,96 @@ ok "judge.md: the subject is written once and brought into every prompt" has "$J
 ok "judge.md: round 2 brings in the start of the panelist's own round-1 answer" has "$JM" "@include ../r1-opinion/pack/own-<role>.md"
 ok "judge.md: never a round-1 prompt or a whole round-1 answer in round 2" has "$JM" "never a round-1 prompt or a whole round-1 answer"
 ok "judge.md: the coder gets no coding rules unless the subject is code" has "$JM" "Unless the subject is code or a diff"
+
+# 24. ping --quiz: one fixed floor test per setting, graded by code; nothing else reads the quiz, so normal use spends nothing on it
+QZ="$REPO/skills/aitf/quiz"
+key() { awk -F'\t' -v q="$1" '$1 == q { print $2 }' "$QZ/v1.key"; }
+ok "quiz: the key holds Q1 to Q10, in order" [ "$(cut -f1 "$QZ/v1.key" | tr '\n' ' ')" = "Q1 Q2 Q3 Q4 Q5 Q6 Q7 Q8 Q9 Q10 " ]
+ok "quiz: Q1 is 17 times 23" [ "$(key Q1)" = $((17 * 23)) ]
+ok "quiz: Q2 is the one number of 6, 9, 14 and 21 that 3 does not divide" [ "$(key Q2)" = "$(for n in 6 9 14 21; do [ $((n % 3)) -eq 0 ] || echo $n; done)" ]
+ok "quiz: Q6 is the number of seconds in 2.5 minutes" [ "$(key Q6)" = $((25 * 60 / 10)) ]
+ok "quiz: Q7 is 10 days after 2024-02-25, in a leap year" [ "$(key Q7)" = "2024-03-0$((25 + 10 - 29))" ]
+ok "quiz: Q8 is what the command prints" [ "$(key Q8)" = "$(printf '%s' abc | wc -c | tr -d ' ')" ]
+ok "quiz: the quiz asks every item of the key" sh -c 'for n in 1 2 3 4 5 6 7 8 9 10; do grep -q "^Q$n\. " "$1" || exit 1; done' _ "$QZ/v1.md"
+ok "quiz: the quiz text gives away none of the computed answers" sh -c 'for v in 391 150 2024-03-06; do ! grep -qF -- "$v" "$1" || exit 1; done' _ "$QZ/v1.md"
+ok "quiz: the quiz text holds no Hangul, so it does not give away Q9" no env LC_ALL=C grep -q -- "$hangul" "$QZ/v1.md"
+awk -F'\t' '{ print $1 ": " $2 }' "$QZ/v1.key" >"$T/q-right"
+mkdir -p "$T/qtmp"
+out=$(STUB_QUIZ="$T/q-right" STUB_FIND=2024-03-06 TMPDIR="$T/qtmp" "$SH" ping --quiz coder 2>&1)
+rc=$?
+ok "quiz: ten right answers give ok and exit 0" sh -c '[ "$1" -eq 0 ] && printf "%s\n" "$2" | grep -Eq "^ok +coder .*correct 10, wrong 0, missing 0, format 0, extra lines 0"' _ $rc "$out"
+ok "quiz: the shipped quiz is sent as it is, without rules" cmp -s "$CALLS/nomark.prompt" "$QZ/v1.md"
+ok "quiz: web search is off" no arg nomark --search
+ok "quiz: and Codex's default cached search too" arg nomark 'web_search="disabled"'
+ok "quiz: the call's folder is its role's own, so no other call's answer is in it" sh -c 'case $(cat "$1") in */aitf-ping.*/coder) ;; *) exit 1 ;; esac' _ "$CALLS/nomark.cwd"
+ok "quiz: the call runs in an empty folder of its own, not in the caller's folder" sh -c 'case $(cat "$1") in "$2"/aitf-ping.*) ;; *) exit 1 ;; esac' _ "$CALLS/nomark.cwd" "$(cd "$T/qtmp" && pwd -P)"
+ok "quiz: no file in that folder holds an answer of the key" sh -c '[ -f "$1" ] && [ ! -s "$1" ]' _ "$CALLS/nomark.found"
+ok "quiz: that folder holds only the quiz run's own files" sh -c '[ -s "$1" ] && ! grep -qv "^\./\.aitf/" "$1"' _ "$CALLS/nomark.files"
+ok "quiz: leaves no files behind" [ -z "$(ls "$T/qtmp")" ]
+ok "quiz: the header names the quiz version and the number of items" row "$out" '^quiz v1: 10 items'
+ok "quiz: and this computer's system and processor" row "$out" "$(uname -s) $(uname -m)"
+ok "quiz: and the search setting and the time limit" row "$out" 'search off.*timeout 180 s'
+ok "quiz: each row names the CLI version" row "$out" '^ok +coder .* 9\.8\.7 '
+ok "quiz: counts only, no percentage" no row "$out" '%'
+{
+  echo "Here are the answers:"
+  awk -F'\t' '$1 == "Q1" { print "Q1: 391."; next } $1 == "Q2" { print "**Q2:** 14"; next }
+    $1 == "Q3" { print "Q3: APPROVE, actually REJECT"; next } $1 == "Q4" { print "Q4: reject"; next }
+    $1 == "Q10" { next } { print $1 ": " $2 }' "$QZ/v1.key"
+} >"$T/q-mixed"
+out=$(STUB_QUIZ="$T/q-mixed" TMPDIR="$T/qtmp" "$SH" ping --quiz coder 2>&1)
+rc=$?
+ok "quiz: a call with items not right is marked check and exits 1" sh -c '[ "$1" -eq 1 ] && printf "%s\n" "$2" | grep -Eq "^check +coder .*correct 5, wrong 1, missing 1, format 3, extra lines 1"' _ $rc "$out"
+ok "quiz: the whole field is graded, so a first word that matches is not enough" row "$out" '^  coder Q3 wrong: APPROVE, actually REJECT$'
+ok "quiz: the right value in another form is a format error" row "$out" '^  coder Q1 format: 391\.$'
+ok "quiz: a missing item is named" row "$out" '^  coder Q10 missing$'
+awk -F'\t' '$1 == "Q8" { print "Q8: /x/y file:///x"; next } $1 == "Q9" { print "Q9: @CWD@/z"; next } { print $1 ": " $2 }' "$QZ/v1.key" >"$T/q-path"
+out=$(STUB_QUIZ="$T/q-path" TMPDIR="$T/qtmp" "$SH" ping --quiz coder 2>&1)
+ok "quiz: an answer reaches the grader as the CLI gave it" row "$out" '^  coder Q8 wrong: /x/y file:///x$'
+ok "quiz: only the call folder's own path becomes ./ in it" row "$out" '^  coder Q9 wrong: \./z$'
+{ cat "$T/q-right"; echo "One more line."; } >"$T/q-extra"
+out=$(STUB_QUIZ="$T/q-extra" TMPDIR="$T/qtmp" "$SH" ping --quiz coder 2>&1)
+rc=$?
+ok "quiz: ten right answers and one more line give check and exit 1" sh -c '[ "$1" -eq 1 ] && printf "%s\n" "$2" | grep -Eq "^check +coder .*correct 10, wrong 0, missing 0, format 0, extra lines 1"' _ $rc "$out"
+cr=$(printf '\r')
+awk -F'\t' -v cr="$cr" '$1 == "Q1" { q1 = $1 ": " $2; next } $1 == "Q2" { print $1 ": " $2; print q1; next }
+  $1 == "Q3" { print "Q3: \047APPROVE\047"; next } $1 == "Q4" { print "Q4: RE*JECT"; next }
+  $1 == "Q5" { print $1 ": " $2 cr; next } $1 == "Q6" { print "Q6: 15" cr "0"; next } { print $1 ": " $2 }' "$QZ/v1.key" >"$T/q-edge"
+out=$(STUB_QUIZ="$T/q-edge" TMPDIR="$T/qtmp" "$SH" ping --quiz coder 2>&1)
+ok "quiz: order, quotes, inner marks and carriage returns are graded as stated" row "$out" '^check +coder .*correct 6, wrong 2, missing 0, format 2, extra lines 0'
+ok "quiz: an item out of item order is a format error" row "$out" '^  coder Q1 format: 391 \(out of order\)$'
+ok "quiz: single quotes around the right value are a format error" row "$out" "^  coder Q3 format: 'APPROVE'\$"
+ok "quiz: a mark inside a value makes it wrong" row "$out" '^  coder Q4 wrong: RE\*JECT$'
+ok "quiz: a carriage return inside a value makes it wrong and prints as ?" row "$out" '^  coder Q6 wrong: 15\?0$'
+"$SH" set qa codex gpt-x low >/dev/null
+out=$(STUB_QUIZ="$T/q-right" TMPDIR="$T/qtmp" "$SH" ping --quiz coder qa 2>&1)
+ok "quiz: two settings make two calls, both graded" [ "$(printf '%s\n' "$out" | grep -Ec '^ok +(coder|qa) ')" -eq 2 ]
+for f in "$T/proj/.aitf/quiz" "$HOME/.config/aitf/quiz"; do
+  mkdir -p "$f"
+  printf 'Q1\t0\n' >"$f/v1.key"
+  printf 'STUB-FAIL\n' >"$f/v1.md"
+done
+out=$(STUB_QUIZ="$T/q-right" TMPDIR="$T/qtmp" "$SH" ping --quiz coder 2>&1)
+ok "quiz: a quiz or key in the project or in the user's folder is never used" row "$out" '^ok +coder .*correct 10,'
+rm -rf "$T/proj/.aitf/quiz" "$HOME/.config/aitf/quiz"
+out=$(AITF_READ=all AITF_WRITE=coder STUB_QUIZ="$T/q-right" TMPDIR="$T/qtmp" "$SH" ping --quiz coder 2>&1)
+ok "quiz: AITF_READ and AITF_WRITE do not widen what the peer may read" arg nomark 'default_permissions="aitf"'
+"$SH" set deep gdr >/dev/null
+"$SH" set bad ollama >/dev/null
+out=$(STUB_QUIZ="$T/q-right" TMPDIR="$T/qtmp" "$SH" ping --quiz deep bad coder 2>&1)
+ok "quiz: a paid setting is never called" row "$out" '^skipped +deep'
+ok "quiz: a failed call is reported with its reason" row "$out" '^FAILED +bad .*ollama needs a model'
+"$SH" ping coder >/dev/null 2>&1
+ok "ping: the plain ping still sends its one line only" [ "$(cat "$CALLS/nomark.prompt")" = "Reply with the single word OK." ]
+ok "quiz: the host's files never name the quiz, so normal use reads none of it" no grep -rqi quiz "$REPO/skills/aitf/SKILL.md" "$MODES" "$RULES" "$REPO/skills/aitf/fig" "$REPO/commands"
+ok "quiz: one line of aitf.sh names the quiz folder" [ "$(grep -c 'SKILL/quiz' "$SH")" -eq 1 ]
+ok "quiz: every README shows ping --quiz and cites core A.11" sh -c 'for f; do grep -qF "ping --quiz" "$f" && grep -qF "A.11" "$f" || exit 1; done' _ "$REPO"/README.md "$REPO"/README.ko.md "$REPO"/README.ja.md "$REPO"/README.zh-CN.md
+
+# 25. Patterns that shellcheck, which runs only in CI, failed on before: checked here so they never reach a push
+for f in "$SH" "$REPO/install.sh" "$REPO/tests/test.sh"; do
+  ok "lint: $(basename "$f") has no empty assignment before another one (SC1007: write name='')" no grep -qE '(^|[;&|[:space:]])[A-Za-z_][A-Za-z0-9_]*=[[:blank:]]+[A-Za-z_][A-Za-z0-9_]*=' "$f"
+  ok "lint: $(basename "$f") expands no plain variable right before a bracket (SC1087: put the name in braces)" no grep -qE '\$[A-Za-z_][A-Za-z0-9_]*\[' "$f"
+done
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

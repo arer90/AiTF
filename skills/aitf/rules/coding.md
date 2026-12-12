@@ -11,4 +11,4 @@
 9. When you change a signature, check every call site with grep.
 10. Keep secrets out of code, logs and output. Validate input at trust boundaries, bind queries with parameters, and grant the least privilege.
 11. Before you say it is done, run the build, the tests and the linter. Attach the commands you ran and their results to the answer. If you could not run them, say so.
-12. Answer format: list of changed files → diff or whole file → verification commands and results → remaining risks and what was not done.
+12. Answer format: list of changed files → the diff as changed lines with 1-2 lines of context, shorter to read and to pass on (the whole file only when it is new or mostly changed) → verification commands and results → remaining risks and what was not done.
