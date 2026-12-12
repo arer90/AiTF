@@ -39,10 +39,17 @@ if [ -n "${STUB_FIND:-}" ]; then # what the call could read in its folder
   find . -type f | sort >"$CALLS/$mark.files"
   grep -rlF -- "$STUB_FIND" . >"$CALLS/$mark.found" 2>/dev/null
 fi
-printf 'GIT_CONFIG_GLOBAL=%s\n' "${GIT_CONFIG_GLOBAL-}" >"$CALLS/$mark.env"
+printf 'GIT_CONFIG_GLOBAL=%s\nCLAUDE_CODE_MAX_RETRIES=%s\n' "${GIT_CONFIG_GLOBAL-}" "${CLAUDE_CODE_MAX_RETRIES-}" >"$CALLS/$mark.env"
+case " ${STUB_LIMITED:-} " in *" $name "*) echo "ERROR: You have hit your usage limit." >&2; exit 1 ;; esac
+case $prompt in *STUB-ECHO*) printf '%s\n' "$prompt" >&2 ;; esac # as codex does, the prompt goes to the log too
 case $prompt in *STUB-SLEEP*) exec sleep 20 ;; esac
 case $prompt in *STUB-FAIL*) echo "boom" >&2; exit 3 ;; esac
 case $prompt in *STUB-LIMIT*) printf '%s\n' "ERROR: You have hit your usage limit." "tokens used" "10,453" >&2; exit 1 ;; esac
+case $prompt in *STUB-ERROR*) printf '%s\n' "ERROR: stream disconnected before completion" "tokens used" "10,453" >&2; exit 1 ;; esac
+case $prompt in *STUB-QUOTA*) printf '%s\n' >&2 \
+  "error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 23h30m59s." \
+  'AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 23h30m59s.","error_code":429}'
+  exit 3 ;; esac # agy's two lines at its quota, from a real log
 case $prompt in *STUB-EMPTY*) exit 0 ;; esac
 case $prompt in *STUB-DENIED*) echo "tool denied" >&2; exit 0 ;; esac
 case $prompt in *STUB-PATH*) mark="$mark at $(pwd -P)/src/a.py" ;; esac
@@ -59,7 +66,7 @@ for n in codex agy ollama gemini-api; do cp "$T/bin/claude" "$T/bin/$n"; done
 # matplotlib keeps its font cache in the user's config folder: keep the real one, or the fake HOME rebuilds it every run
 MPLCONFIGDIR=$(python3 -c 'import matplotlib; print(matplotlib.get_configdir())' 2>/dev/null) && export MPLCONFIGDIR
 export PATH="$T/bin:$PATH" HOME="$T/home" CALLS="$T/calls"
-unset XDG_CONFIG_HOME AITF_WRITE AITF_READ AITF_SEARCH AITF_TIMEOUT AITF_SECRETS CLAUDE_CONFIG_DIR CODEX_HOME GIT_CONFIG_GLOBAL AITF_PYTHON
+unset XDG_CONFIG_HOME AITF_WRITE AITF_READ AITF_SEARCH AITF_TIMEOUT AITF_SECRETS CLAUDE_CONFIG_DIR CODEX_HOME GIT_CONFIG_GLOBAL AITF_PYTHON CLAUDE_CODE_MAX_RETRIES
 cd "$T/proj" || exit 1
 
 pass=0
@@ -216,8 +223,8 @@ ok "fail: an empty answer shows the CLI's own last message" row "$out" '^FAILED 
 ok "fail: CLI error" row "$out" '^FAILED +researcher'
 ok "fail: CLI error text is in the log" has "$R/researcher.answer.md.log" "boom"
 ok "fail: ollama without a model" row "$out" '^FAILED +bare'
-ok "fail: the reason shown is the last log line that names an error, a limit or a denial" row "$out" '^FAILED +codex .*usage limit'
-ok "fail: a line of numbers at the end of the log is not taken for the reason" no row "$out" '^FAILED +codex .*: 10,453'
+ok "limit: a usage limit is LIMIT, with the CLI's line" row "$out" '^LIMIT +codex .*usage limit'
+ok "limit: a line of numbers at the end of the log is not taken for that line" no row "$out" '^LIMIT +codex .*: 10,453'
 ok "fail: without such a line, the last log line is the reason" row "$out" '^FAILED +researcher .*: boom '
 ok "fail: a failed role reports its bytes too" row "$out" '^FAILED +researcher .*sent [1-9][0-9]* B, answer 0 B$'
 R=runs/r6
@@ -229,6 +236,27 @@ ok "timeout: reported as failed" row "$out" '^FAILED +leader'
 ok "timeout: reason in the log" has "$R/leader.answer.md.log" "timed out"
 ok "timeout: the reason shown is the timeout" row "$out" '^FAILED +leader .*timed out after 2s'
 ok "timeout: peer is killed early" [ $(($(date +%s) - start)) -lt 15 ]
+
+# usage and rate limits: LIMIT with the CLI's own line; the prompt that codex writes to its log does not count
+R=runs/r6l
+mkdir -p "$R"
+printf '%s\n' 'leader = claude' 'coder = codex' 'presenter = codex' 'other = codex' 'researcher = agy' >"$R/roles.conf"
+printf 'MARK-quota STUB-QUOTA\n' >"$R/researcher.prompt.md"
+printf 'MARK-echo STUB-ECHO\nERROR: You have hit your usage limit.\nA rate limit, a quota, 429 Too Many Requests.\n' >"$R/coder.prompt.md"
+printf 'MARK-echofail STUB-ECHO STUB-FAIL\nERROR: You have hit your usage limit.\n' >"$R/presenter.prompt.md"
+printf 'MARK-error STUB-ERROR\n' >"$R/other.prompt.md"
+printf 'MARK-retries\n' >"$R/leader.prompt.md"
+out=$("$SH" run "$R" 2>&1)
+rc=$?
+ok "limit: a quota error is LIMIT" row "$out" '^LIMIT +researcher '
+ok "limit: its line shows the reset time that the CLI printed, then the bytes" row "$out" '^LIMIT +researcher .*Resets in 23h30m59s.* sent [1-9][0-9]* B, answer 0 B$'
+ok "limit: a call whose prompt names limits is still ok" row "$out" '^ok +coder '
+ok "limit: a failed call whose prompt holds a limit line is FAILED, and that line is not the reason" row "$out" '^FAILED +presenter .*: boom '
+ok "limit: the reason is the last line that names an error, not a later line of numbers" row "$out" '^FAILED +other .*: ERROR: stream disconnected'
+ok "limit: run exits non-zero" [ $rc -ne 0 ]
+ok "limit: claude peers retry 3 times, not Claude Code's default 10" has "$CALLS/MARK-retries.env" "CLAUDE_CODE_MAX_RETRIES=3"
+CLAUDE_CODE_MAX_RETRIES=7 "$SH" ask leader "$R/leader.prompt.md" "$R/leader.answer.md" >/dev/null 2>&1
+ok "limit: a retry count that the user set wins" has "$CALLS/MARK-retries.env" "CLAUDE_CODE_MAX_RETRIES=7"
 
 # 6. options
 R=runs/r7
@@ -921,6 +949,8 @@ ok "quiz: an item out of item order is a format error" row "$out" '^  coder Q1 f
 ok "quiz: single quotes around the right value are a format error" row "$out" "^  coder Q3 format: 'APPROVE'\$"
 ok "quiz: a mark inside a value makes it wrong" row "$out" '^  coder Q4 wrong: RE\*JECT$'
 ok "quiz: a carriage return inside a value makes it wrong and prints as ?" row "$out" '^  coder Q6 wrong: 15\?0$'
+out=$(STUB_LIMITED=codex TMPDIR="$T/qtmp" "$SH" ping --quiz coder 2>&1)
+ok "quiz: a usage limit is LIMIT and is not graded" row "$out" '^LIMIT +coder +\(codex, exit 1\): ERROR: You have hit your usage limit\.$'
 "$SH" set qa codex gpt-x low >/dev/null
 out=$(STUB_QUIZ="$T/q-right" TMPDIR="$T/qtmp" "$SH" ping --quiz coder qa 2>&1)
 ok "quiz: two settings make two calls, both graded" [ "$(printf '%s\n' "$out" | grep -Ec '^ok +(coder|qa) ')" -eq 2 ]

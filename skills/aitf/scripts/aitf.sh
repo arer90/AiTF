@@ -28,8 +28,10 @@
 # Peers cannot write files (but see AITF_WRITE). claude and codex peers get no MCP tools. Peers read files
 #   below <project> only (codex also the system paths that tools need): bring anything else in with @include.
 # A prompt that holds key-shaped text (an API key, a private key) is not sent.
-# run prints one line per role: ok or FAILED, the provider, model and effort, and the bytes sent and received. The reason
-#   shown for a failure is the last line of the CLI's log that names an error, a limit, a denial or a timeout.
+# run prints one line per role: ok, FAILED or LIMIT, the provider, model and effort, and the bytes sent and received. The
+#   reason shown for a failure is the last line of the CLI's log that names an error, a limit, a denial or a timeout. LIMIT:
+#   the CLI reported a usage or rate limit; its line is shown, with the reset time if it printed one. Lines of the prompt
+#   in the log do not count.
 # Every call adds a line to calls.tsv next to its prompt: role, AI, exit code, bytes sent, bytes received, seconds.
 #   fig draws those lines and, as the host's own, each answer file of a round with no sent prompt beside it. <run-dir>
 #   is the directory that holds the round directories. A prompt that was not sent is no call and is not drawn.
@@ -40,6 +42,7 @@
 #   with the size and the files, FAILED with the line of the block and the reason, or check (a number that is not in
 #   the text, an arrow that crosses a part, a character that no font has).
 # Env: AITF_TIMEOUT=<seconds per call>  default 1200, gdr 3600
+#      CLAUDE_CODE_MAX_RETRIES=<n>      retries of a failed request by a claude peer: 3 here, Claude Code's own default 10
 #      AITF_SEARCH=0                    web off for codex (search) and claude (web tools); agy keeps its web search
 #      AITF_WRITE="<role> ..."          roles allowed to edit files in the project directory (codex only)
 #      AITF_READ=all                    codex peers read outside <project> too, as roles in AITF_WRITE always do
@@ -84,11 +87,19 @@ bytes() { # bytes <file> -> its size in bytes, 0 when it is not there
   if [ -f "$1" ]; then wc -c <"$1" | tr -d ' '; else echo 0; fi
 }
 
-reason() { # reason <log> -> the last line that names an error, a limit, a denial or a timeout; else the last line
-  local l
-  l=$(grep -iE 'error|limit|denied|timed out' "$1" 2>/dev/null | tail -n 1)
+reason() { # reason <log> [prompt] -> the last line that names an error, a limit, a denial or a timeout; else the last line
+  local l # lines of the prompt do not count: codex writes the prompt to its log
+  l=$(grep -vxF -f "${2:-/dev/null}" "$1" 2>/dev/null | grep -iE 'error|limit|denied|timed out' | tail -n 1)
   [ -n "$l" ] || l=$(tail -n 1 "$1" 2>/dev/null)
   printf '%s' "$l"
+}
+
+limit() { # limit <log> <prompt> <provider> -> the last line in which the CLI reports a usage or rate limit
+  # Lines of the prompt do not count. codex writes the prompt, its answer and the project directory to the same log, so
+  # only its ERROR lines count there.
+  grep -vxF -f "$2" "$1" 2>/dev/null | if [ "$3" = codex ]; then grep '^ERROR'; else cat; fi |
+    grep -iE 'usage limit|hit your [a-z0-9 -]*limit|rate[ _-]?limit|quota|resource_exhausted|too many requests|(^|[^0-9])429([^0-9]|$)' |
+    tail -n 1
 }
 
 usage() { awk 'NR > 1 && /^#/ { print substr($0, 3); next } NR > 1 { exit }' "$0"; }
@@ -179,7 +190,8 @@ call() { # call <provider> <model> <effort> <prompt-file> <answer-file> <write: 
     claude)
       # The file tools are offered but not pre-approved: claude then reads below its own directory only.
       # claude -p asks no folder trust, so a project's .claude settings (hooks, env) would apply: read the user's only.
-      exec env -u CLAUDECODE claude -p --strict-mcp-config --setting-sources user \
+      # 3 retries of a failed request (429, 5xx), not Claude Code's 10, so a peer at its limit ends in time; a value the user set wins.
+      exec env -u CLAUDECODE CLAUDE_CODE_MAX_RETRIES="${CLAUDE_CODE_MAX_RETRIES:-3}" claude -p --strict-mcp-config --setting-sources user \
         --tools "Read,Grep,Glob${web:+,$web}" ${web:+--allowedTools "$web"} \
         ${m:+--model "$m"} ${e:+--effort "$e"} <"$in" >"$out" 2>"$out.log" ;;
     codex)
@@ -258,13 +270,16 @@ ask() { # ask <role> <prompt-file> <answer-file>
   rc=$?
   if [ $rc -eq 0 ] && [ ! -s "$out" ]; then
     rc=1
-    sent=$(reason "$out.log")
+    sent=$(reason "$out.log" "${out%.answer.md}.sent.md")
     echo "empty answer${sent:+: $sent}" >>"$out.log"
   fi
   if [ $rc -ne 0 ]; then
-    sent=$(reason "$out.log" | cut -c1-200)
+    k=LIMIT
+    sent=$(limit "$out.log" "${out%.answer.md}.sent.md" "$p")
+    [ -n "$sent" ] || { k=FAILED; sent=$(reason "$out.log" "${out%.answer.md}.sent.md"); }
+    sent=$(printf '%s' "$sent" | cut -c1-200)
     [ -n "$NORULES" ] || sent="$sent [log: $out.log]" # ping deletes its files, so it names no log
-    echo "FAILED $role ($p, exit $rc): $sent" >&2
+    echo "$k $role ($p, exit $rc): $sent" >&2
   fi
   # the host reads this file: as in pack, the project directory becomes ./ (shorter, and no home folder in the run's files)
   if [ $rc -eq 0 ] && (relpaths <"$out" >"$out.rel"); then mv -f "$out.rel" "$out"; fi
@@ -276,7 +291,7 @@ ask() { # ask <role> <prompt-file> <answer-file>
 }
 
 run() { # run <dir>
-  local d=$1 f role code msg size rc=0 found=0
+  local d=$1 f role code msg size rc=0 found=0 s
   anchor "$d"
   private
   for f in "$d"/*.prompt.md; do
@@ -298,7 +313,9 @@ run() { # run <dir>
     if [ "$code" = 0 ]; then
       echo "ok      $role  ($(spec_of "$role" "$d"))  $size"
     else
-      echo "FAILED  $role  ${msg#FAILED $role}  $size"
+      s=FAILED
+      case $msg in "LIMIT $role "*) s=LIMIT ;; esac
+      printf '%-7s %s  %s  %s\n' "$s" "$role" "${msg#"$s $role"}" "$size"
       rc=1
     fi
   done
@@ -604,7 +621,13 @@ ping() { # ping [--quiz] [role ...]: one short call per distinct setting, withou
       r=$(basename "$f" .prompt.md)
       code=1 msg="FAILED $r no status file" # kept when the call wrote no status
       { read -r code; read -r msg; } 2>/dev/null <"$w/$r.status"
-      if [ "$code" != 0 ]; then echo "FAILED  $r  ${msg#FAILED "$r"}"; rc=1; continue; fi
+      if [ "$code" != 0 ]; then
+        s=FAILED
+        case $msg in "LIMIT $r "*) s=LIMIT ;; esac
+        printf '%-7s %s  %s\n' "$s" "$r" "${msg#"$s $r"}"
+        rc=1
+        continue
+      fi
       spec=$(spec_of "$r" "$w")
       quick sh -c '"$1" --version >"$2" 2>&1' _ "${spec%% *}" "$w/$r.version"
       v=$(grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' "$w/$r.version" 2>/dev/null | head -n 1)
