@@ -17,7 +17,7 @@ Fix the question, the scope, the time window and the as-of date. Split it into 3
 
 Run `aitf.sh pack <run-dir>/r1-work`. Every distinct AI in the cast then gets `@include ../r1-work/pack/for-<role>.md` (or `pack/all.md` if it wrote nothing in round 1) and must give, for each Answer:
 
-1. a verdict on each key claim (supported, wrong, unsupported or cannot check), opening the cited source when it can;
+1. a verdict mark on each key claim (APPROVE, REJECT or HOLD, as core E.2 defines them), opening the cited source when it can;
 2. what is missing, one-sided or out of date;
 3. scores of 1-5 for factual accuracy, citation accuracy (does the source say that?), completeness, source quality (primary before secondary) and clarity.
 
@@ -32,4 +32,4 @@ The same sections and the same rules as in `judge.md`, including what to do when
 
 Send `r3-report/presenter.prompt.md` with `@include ../verdict.md`. TASK: write the report for the stated reader in the user's language, from the verdict only. Then check the answer against `verdict.md`: every claim and number must match, and anything else is fixed or struck. Save the checked text as `report.md`.
 
-Tell the user the conclusion in at most five lines, what stays unresolved, the per-AI table and the path of `report.md`.
+Tell the user the conclusion in at most five lines, what stays HOLD, the per-AI table and the path of `report.md`.

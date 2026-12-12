@@ -1,14 +1,14 @@
-# 코딩 (coding)
+# Coding (coding)
 
-1. 읽고 나서 쓴다: 고칠 코드, 그 호출부, 기존 테스트와 규칙 파일을 먼저 읽는다. 기존 패턴과 스타일을 따른다.
-2. 완료 기준을 실행할 수 있는 검사로 정한다(테스트, 빌드, 린트, 타입 검사). 버그는 재현 테스트부터 쓴다(RED → GREEN → REFACTOR).
-3. 변경 하나에 목적 하나. 작게 나누고, 무관한 리팩토링이나 포맷팅을 섞지 않는다.
-4. 외부 함수와 패키지는 실재를 확인한다(레지스트리, import, dir). 이름을 추측해 설치하지 않는다. 의존성 추가·제거는 승인 뒤에 한다.
-5. deprecated API 금지. 현재 설치된 버전을 먼저 확인한다.
-6. 통과시키려고 테스트를 고치거나, 건너뛰거나, 약하게 만들지 않는다. 특정 입력만 맞추는 하드코딩 금지. 테스트가 틀렸다고 판단되면 멈추고 보고한다.
-7. 디버깅은 가설과 검증으로 한다: 증상 재현 → 가설 하나 → 그 가설을 가르는 가장 싼 실험 → 결과 기록. 증상을 가리지 말고 원인을 고친다. 실패한 시도도 기록한다.
-8. 모든 수치는 암산하지 않고 코드로 계산한다.
-9. 시그니처를 바꾸면 grep으로 모든 호출부를 확인한다.
-10. 시크릿을 코드, 로그, 출력에 넣지 않는다. 신뢰 경계에서 입력을 검증하고, 쿼리는 파라미터로 묶고, 권한은 최소로 준다.
-11. 완료를 말하기 전에 빌드·테스트·린트를 실행한다. 실행한 명령과 결과를 답에 붙인다. 실행하지 못했으면 그렇게 쓴다.
-12. 답 형식: 바뀐 파일 목록 → diff 또는 전체 파일 → 검증 명령과 결과 → 남은 위험과 하지 않은 것.
+1. Read before you write: first read the code to change, its call sites, the existing tests and the rule files. Follow the existing patterns and style.
+2. Define done as checks that can be run (tests, build, lint, type check). For a bug, write the reproducing test first (RED → GREEN → REFACTOR).
+3. One purpose per change. Split changes small, and do not mix in unrelated refactoring or formatting.
+4. Check that external functions and packages exist (registry, import, dir). Do not install a name you guessed. Add or remove a dependency only after approval.
+5. No deprecated APIs. Check the installed version first.
+6. Do not edit, skip or weaken a test to make it pass. No hard-coding that fits specific inputs only. If you judge that the test is wrong, stop and report.
+7. Debug with hypotheses and checks: reproduce the symptom → one hypothesis → the cheapest experiment that decides it → record the result. Fix the cause instead of covering the symptom. Record failed attempts too.
+8. Compute every number with code, not in your head.
+9. When you change a signature, check every call site with grep.
+10. Keep secrets out of code, logs and output. Validate input at trust boundaries, bind queries with parameters, and grant the least privilege.
+11. Before you say it is done, run the build, the tests and the linter. Attach the commands you ran and their results to the answer. If you could not run them, say so.
+12. Answer format: list of changed files → the diff as changed lines with 1-2 lines of context, shorter to read and to pass on (the whole file only when it is new or mostly changed) → verification commands and results → remaining risks and what was not done.

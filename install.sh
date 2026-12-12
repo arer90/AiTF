@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install.sh - put the aitf skill into every AI CLI found on this machine, then show what is connected.
-#   Claude Code   ~/.claude/skills/aitf and ~/.claude/commands/  (/deep_research, /deep_judge, /deep_setup)
-#   Codex         ~/.codex/skills/aitf
+#   Claude Code   ~/.claude/skills/aitf and ~/.claude/commands/  (/deep_research, /deep_judge, /deep_setup, /model_change, /심층, /심층분석)
+#   Codex         ~/.codex/skills/aitf, unless the aitf plugin is installed there: the skill would then show up twice
 #   Antigravity   agy plugin install <this folder>
 # Run it again after an update. It removes nothing and does not touch your settings in ~/.config/aitf/.
 set -u
@@ -18,9 +18,14 @@ if command -v claude >/dev/null 2>&1; then
 fi
 if command -v codex >/dev/null 2>&1; then
   d=${CODEX_HOME:-$HOME/.codex}
-  mkdir -p "$d/skills/aitf" &&
-    cp -R "$here/skills/aitf/." "$d/skills/aitf/" &&
-    echo "installed  Codex         skill in $d" && n=$((n + 1))
+  if [ -d "$d/plugins/cache/aitf/aitf" ]; then # where Codex CLI 0.175.0 keeps the plugin added with "codex plugin add aitf@aitf"
+    echo "skipped    Codex         the aitf plugin is installed in $d: no copy of the skill is made, it would show up twice"
+    n=$((n + 1))
+  else
+    mkdir -p "$d/skills/aitf" &&
+      cp -R "$here/skills/aitf/." "$d/skills/aitf/" &&
+      echo "installed  Codex         skill in $d" && n=$((n + 1))
+  fi
 fi
 if command -v agy >/dev/null 2>&1; then
   if agy plugin install "$here" >/dev/null 2>&1; then
@@ -37,4 +42,4 @@ echo
 echo
 "$sh" roles
 echo
-echo "Next: open one of the AIs and run the setup. Claude Code: /deep_setup   Codex, Antigravity: \"aitf setup\""
+echo "Next: open one of the AIs and run the setup. Claude Code: /deep_setup   Codex: \$aitf setup   Antigravity: /aitf setup   (or say \"aitf setup\" in words)"

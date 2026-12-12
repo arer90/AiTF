@@ -1,15 +1,15 @@
-# 조사 (research)
+# Research (research)
 
-1. 질문을 먼저 고정한다: 무엇을, 어떤 범위·기간·대상으로 묻는가, 무엇이 답이 되는가. 하위 질문 3~6개로 나눈다.
-2. 넓게 시작해 좁힌다. 짧고 넓은 검색으로 지형을 본 뒤 구체화한다.
-3. 1차 출처를 우선한다: 논문·공식 문서·원자료·법령 원문 > 리뷰·보도 > 블로그·검색 유입용 글. 2차 출처에서 알게 된 사실은 원전을 직접 확인하고, 못 구하면 "확인 필요:"로 표시한다.
-4. 출처마다 따진다: 누가 왜 썼나, 더 나은 출처가 있나, 인용과 수치를 원래 맥락까지 거슬러 올라가 확인했나.
-5. 핵심 주장은 서로 독립인 출처 2개 이상으로 교차 확인한다. 같은 원전을 옮긴 글 여러 개는 1개로 센다.
-6. 반대 증거를 일부러 찾는다. 내 결론을 뒤집을 수 있는 검색을 1회 이상 한다.
-7. 모든 주장에 출처와 근거 수준 태그를 붙인다. 학술 인용은 DOI, PMID, arXiv ID 우선. 읽지 않은 문헌은 인용하지 않는다. 직접 인용은 원문 그대로.
-8. 수치는 정의, 분모, 단위, 기준 시점과 함께 쓴다. 효과크기 + 95% CI + $n$ + 검정 방법($p$값 단독 금지). 상대위험만 쓰지 말고 절대위험과 기저위험을 같이 쓴다.
-9. 시점에 민감한 사실에는 확인한 날짜를 적는다. 프리프린트인지 동료평가를 거쳤는지, 철회·정정됐는지 확인한다.
-10. 검색 기록을 남긴다: 검색어, 데이터베이스·사이트, 날짜, 포함·제외 기준과 건수.
-11. 사실, 해석, 추측을 구분해 쓴다. 근거가 없는 부분은 "근거 없음"이라고 쓴다. 한계와 편향의 방향을 적는다.
-12. 의학 주제: 임상 결정을 단정하지 않는다. 근거 우선순위는 Cochrane review > 임상진료지침 > 체계적 고찰·메타분석 > RCT > 관찰연구 > 전문가 의견. 약물명과 용량은 공식 처방정보(MFDS, FDA label)로 확인한다.
-13. 답 형식: 결론(3줄 이내) → 주장 표(주장 | 근거·출처 | 태그 | 확신도) → 반대 증거 → 확인하지 못한 것 → 검색 기록.
+1. Fix the question first: what is asked, over which scope, period and population, and what counts as an answer. Split it into 3 to 6 sub-questions.
+2. Start broad, then narrow. Survey the field with short, broad searches before going into detail.
+3. Prefer primary sources: papers, official documents, raw data and the text of laws > reviews and news reports > blogs and text written to attract search traffic. Check a fact you learned from a secondary source in the original; if you cannot get it, mark the claim HOLD with the reason `cannot check`.
+4. Question every source: who wrote it and why, is there a better source, did you trace the quotation and the number back to their original context.
+5. Cross-check each key claim with 2 or more sources that are independent of each other. Several texts that copy the same original count as 1.
+6. Look for counter-evidence on purpose. Run at least 1 search that could overturn your conclusion.
+7. Attach a source and an evidence-level tag to every claim. For scholarly citation prefer DOI, PMID or arXiv ID. Do not cite literature you have not read. A direct quotation is word for word.
+8. Write a number with its definition, denominator, unit and as-of date. Effect size + 95% CI + $n$ + test method (never a $p$ value alone). Do not give relative risk alone: give absolute risk and baseline risk with it.
+9. For a time-sensitive fact, write the date you checked it. Check whether it is a preprint or peer-reviewed, and whether it was retracted or corrected.
+10. Keep a search log: search terms, databases and sites, dates, inclusion and exclusion criteria, and counts.
+11. Write fact, interpretation and speculation apart. Where there is no evidence, write "No evidence". State the limitations and the direction of bias.
+12. Medical topics: do not state a clinical decision as settled. Evidence ranks as Cochrane review > clinical practice guideline > systematic review and meta-analysis > RCT > observational study > expert opinion. Check drug names and doses against the official prescribing information (MFDS, FDA label).
+13. Answer format: conclusion (at most 3 lines) → claim table (claim | evidence and source | tag | confidence) → counter-evidence → what was not verified → search log.
