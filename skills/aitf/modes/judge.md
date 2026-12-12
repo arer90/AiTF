@@ -2,7 +2,7 @@
 
 Several AIs answer one subject independently, read each other's answers without names, evaluate them, and the leader rules.
 
-**Subject**: a question, claim, decision, plan, design, document, diff or an earlier AiTF report. Bring files in with `@include <path>` (relative to the prompt file, or absolute).
+**Subject**: a question, claim, decision, plan, design, document, diff or an earlier AiTF report. Bring files in with `@include <path>` (relative to the prompt file, or absolute). Write the subject and its context once, to `<run-dir>/subject.md`, and put `@include ../subject.md` in every prompt of the run.
 
 **Panel**: every distinct AI (provider and model) in the cast. The leader chairs. With fewer than two AIs available, say so and stop.
 
@@ -17,6 +17,8 @@ Several AIs answer one subject independently, read each other's answers without 
 
 When the whole subject is inside the prompt (code, a design, a calculation) and no outside fact is needed, run with `AITF_SEARCH=0`: it saves tokens on every codex call.
 
+The `coding` rules are for writing code. Unless the subject is code or a diff, write `rules.coder = ` and the coder's other topics (`aitf.sh roles` lists them) to `<run-dir>/roles.conf`, and say so in the plan.
+
 ## Round 1: independent opinions (`r1-opinion/`)
 
 Each panelist answers alone and sees no other answer.
@@ -25,7 +27,7 @@ OUTPUT: 1) position in at most three lines 2) reasons, one per line: claim | evi
 
 ## Round 2: exchange and evaluation (`r2-exchange/`)
 
-Run `aitf.sh pack <run-dir>/r1-opinion`. Each panelist then gets `@include ../r1-opinion/pack/for-<role>.md` and must give, for each Answer:
+Run `aitf.sh pack <run-dir>/r1-opinion`. Each panelist's prompt then has `@include ../subject.md`, `@include ../r1-opinion/pack/for-<role>.md` and `@include ../r1-opinion/pack/own-<role>.md` (the start of its own round-1 answer, where its position is), never a round-1 prompt or a whole round-1 answer. Each panelist must give, for each Answer:
 
 1. its strongest and its weakest point;
 2. a verdict mark on each key claim (APPROVE, REJECT or HOLD, as core E.2 defines them) with evidence, opening the cited source when it can;

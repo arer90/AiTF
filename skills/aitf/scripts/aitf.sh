@@ -9,7 +9,7 @@
 #   aitf.sh rules <role> [dir]            the rules text that <role> receives
 #   aitf.sh ask <role> <prompt> <answer>  one call
 #   aitf.sh run <dir>                     every <role>.prompt.md in <dir>, in parallel -> <role>.answer.md
-#   aitf.sh pack <dir> [title]            anonymize <dir>/*.answer.md -> <dir>/pack/all.md, for-<role>.md, labels.tsv
+#   aitf.sh pack <dir> [title]            anonymize <dir>/*.answer.md -> <dir>/pack/all.md, for-<role>.md, own-<role>.md, labels.tsv
 #   aitf.sh fig <run-dir>                 the run as a Mermaid flowchart: round, role, AI, ok or FAILED, bytes, seconds
 #   aitf.sh figbrief                      figure instructions for a run's last document: aitf-fig if render can draw it, else Mermaid
 #   aitf.sh render <document>             draw the aitf-fig blocks of <document> -> <dir>/figures/<name>-<n>.pdf, .svg, .png
@@ -33,8 +33,8 @@
 #   fig draws those lines and, as the host's own, each answer file of a round with no sent prompt beside it. <run-dir>
 #   is the directory that holds the round directories. A prompt that was not sent is no call and is not drawn.
 # Prompts and answers in <project>/.aitf/ stay out of git: run, ask and pack write a .gitignore there if it has none.
-# pack gives a role the same label in every round directory of a run, and writes "./" where an answer has the
-#   absolute path of <project>; the answer files stay as they are.
+# pack gives a role the same label in every round directory of a run. The absolute path of <project> becomes "./"
+#   in the bundles and in each answer that ask or run brings back; an answer file that you wrote stays as it is.
 # render needs Python 3 with matplotlib, draws on this computer and sends nothing anywhere. Per figure it prints ok
 #   with the size and the files, FAILED with the line of the block and the reason, or check (a number that is not in
 #   the text, an arrow that crosses a part, a character that no font has).
@@ -263,6 +263,9 @@ ask() { # ask <role> <prompt-file> <answer-file>
     [ -n "$NORULES" ] || sent="$sent [log: $out.log]" # ping deletes its files, so it names no log
     echo "FAILED $role ($p, exit $rc): $sent" >&2
   fi
+  # the host reads this file: as in pack, the project directory becomes ./ (shorter, and no home folder in the run's files)
+  if [ $rc -eq 0 ] && (relpaths <"$out" >"$out.rel"); then mv -f "$out.rel" "$out"; fi
+  rm -f "$out.rel"
   # ping keeps no files, so it records no call
   [ -n "$NORULES" ] || printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$role" "$spec" "$rc" \
     "$(bytes "${out%.answer.md}.sent.md")" "$(bytes "$out")" "$((SECONDS - t0))" >>"$d/calls.tsv"
@@ -307,8 +310,9 @@ relpaths() { # stdin -> stdout: the project directory's absolute path becomes ".
     while [[ $line =~ $url ]]; do # a link into the project becomes a plain path, its %XX bytes decoded
       u=${BASH_REMATCH[0]}
       p=${u#file://}
-      p=${p//\\/\\\\}
-      printf -v p %b "${p//%/\\x}" 2>/dev/null
+      case $p in # not printf -v: in bash 3.2 an empty result unsets the variable or repeats an earlier result
+        *%*) p=${p//\\/\\\\}; p=$(printf %b "${p//%/\\x}" 2>/dev/null) ;;
+      esac
       case $p in "$ROOT" | "$ROOT"/*) ;; *) p=$u ;; esac
       out=$out${line%%"$u"*}$p
       line=${line#*"$u"}
@@ -367,6 +371,15 @@ pack() { # pack <dir> [title]: label the answers A, B, C... without names
     while IFS=$tab read -r _ other _; do
       [ "$other" = "$role" ] || cat "$d/pack/.one" >>"$d/pack/for-$other.md"
     done <"$d/pack/labels.tsv"
+    # the start of the role's own answer, where round 1 asks for the position, for its next round: a heading (#, a bold
+    # line, or a short first line) stays; then at most 3 lines of text, ended early by a blank line, a heading or 800 bytes
+    {
+      printf '## The start of your own %s\n\n' "$title"
+      awk '{ sub(/\r$/, "") } !NF { if (n) exit; next }
+        /^[ \t]*#/ || /^[ \t]*\*\*[^*]*\*\*[ \t:]*$/ || (!n && length($0) <= 40) { if (n) exit; print; next }
+        { print; b += length($0); if (++n == 3 || b > 800) exit }' "$d/$role.answer.md" | relpaths
+      printf '\n'
+    } >"$d/pack/own-$role.md"
   done <"$d/pack/labels.tsv"
   rm -f "$d/pack/.one"
   echo "packed $(wc -l <"$d/pack/labels.tsv" | tr -d ' ') answers into $d/pack (who is who: labels.tsv)"

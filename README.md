@@ -70,7 +70,7 @@ Check with `skills/aitf/scripts/aitf.sh roles`. Priority: run folder > project >
 | 4 | Leader verdict `verdict.md`: disputed points are settled by checking the original sources | Leader verdict `verdict.md`: minority opinions are kept |
 | 5 | Presenter report `report.md`, which the leader checks against the verdict | |
 
-Results are kept in `.aitf/<date-time>-<topic>/` in the folder where you ran it. You can read everything: the prompts sent (`*.sent.md`), the answers received (`*.answer.md`) and who had which label (`pack/labels.tsv`). An AI has the same label in every round of a run. Where an answer gives the project folder as an absolute path, the copy passed on to the other AIs has `./` instead; the answer file itself is not changed.
+Results are kept in `.aitf/<date-time>-<topic>/` in the folder where you ran it. You can read everything: the prompts sent (`*.sent.md`), the answers received (`*.answer.md`) and who had which label (`pack/labels.tsv`). An AI has the same label in every round of a run. Where an answer gives the project folder as an absolute path, `./` stands in its place in the answer file of each AI that was called and in every copy passed on to the other AIs.
 These records contain the prompts and answers as they are, so `aitf.sh` writes `.aitf/.gitignore` to keep them out of git (an existing one is left alone). The project settings `.aitf/roles.conf` and `.aitf/rules/*.md` can still be committed.
 
 Design rationale:

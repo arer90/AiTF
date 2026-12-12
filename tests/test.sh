@@ -40,6 +40,7 @@ case $prompt in *STUB-FAIL*) echo "boom" >&2; exit 3 ;; esac
 case $prompt in *STUB-LIMIT*) printf '%s\n' "ERROR: You have hit your usage limit." "tokens used" "10,453" >&2; exit 1 ;; esac
 case $prompt in *STUB-EMPTY*) exit 0 ;; esac
 case $prompt in *STUB-DENIED*) echo "tool denied" >&2; exit 0 ;; esac
+case $prompt in *STUB-PATH*) mark="$mark at $(pwd -P)/src/a.py" ;; esac
 if [ -n "$out" ]; then echo "answer from $name for $mark" >"$out"; else echo "answer from $name for $mark"; fi
 EOF
 chmod +x "$T/bin/claude"
@@ -276,6 +277,21 @@ ok "labels: a role that joins later gets a letter that no role had" [ "$(awk -F'
 L=$(awk -F'\t' '$2 == "coder" { print $1 }' "$Q/r1/pack/labels.tsv")
 ok "labels: the next round is packed under the kept labels" [ "$(grep -A2 "^## Evaluation $L\$" "$Q/r2/pack/all.md" | tail -1)" = "two coder" ]
 ok "paths: outside a .aitf directory the answers are packed as they are" has "$Q/r1/pack/all.md" "at $PWD/x.py"
+O=runs/own # own-<role>.md: the start of the role's own answer, where round 1 asks for the position
+mkdir -p "$O"
+printf '**1. Position**\n\nKeep the plan as it is: its measured cost is small.\nSecond line of the position.\n\n**2. Reasons**\nreason one\n' >"$O/coder.answer.md"
+printf 'One long first line that states the whole position of this answer.\n\nAll sizes refer to the saved run.\n' >"$O/leader.answer.md"
+printf '1) Position\n' >"$O/researcher.answer.md"
+for i in one two three four; do echo "line $i of the position, long enough to count as text" >>"$O/researcher.answer.md"; done
+printf '## 1. Position\nThe position, in one line that is long enough to count.\n## 2. Reasons\nreason two\n' >"$O/presenter.answer.md"
+"$SH" pack "$O" >/dev/null
+ok "own: pack writes the start of each answer for the same role" has "$O/pack/own-coder.md" "Keep the plan as it is"
+ok "own: a heading before the position stays with it" has "$O/pack/own-coder.md" "**1. Position**"
+ok "own: a blank line after the position ends the excerpt" sh -c 'grep -q "Second line of the position" "$1" && ! grep -q "reason one" "$1"' _ "$O/pack/own-coder.md"
+ok "own: an answer that starts with its position gives one paragraph" sh -c 'grep -q "One long first line" "$1" && ! grep -q "All sizes" "$1"' _ "$O/pack/own-leader.md"
+ok "own: at most three lines of text" sh -c 'grep -q "line three" "$1" && ! grep -q "line four" "$1"' _ "$O/pack/own-researcher.md"
+ok "own: a heading after the position ends the excerpt" sh -c 'grep -q "The position, in one line" "$1" && ! grep -q "Reasons" "$1"' _ "$O/pack/own-presenter.md"
+ok "own: a role gets no other answer" sh -c '[ -s "$1" ] && ! grep -q "One long first line" "$1"' _ "$O/pack/own-coder.md"
 
 # 8. settings and working directory follow the run directory, not the caller's current directory
 mkdir -p "$T/proj2/.aitf/rules" "$T/proj2/.aitf/run1/r1" "$T/elsewhere"
@@ -449,7 +465,7 @@ ok "keys: other roles still run" has "$R/researcher.answer.md" "answer from agy"
 AITF_SECRETS=allow "$SH" run "$R" >/dev/null 2>&1
 ok "keys: AITF_SECRETS=allow sends it anyway" has "$CALLS/MARK-key.prompt" "$key"
 
-# 17. pack cuts the project directory's absolute path from the bundles; the answer files keep it
+# 17. the project directory's absolute path becomes ./ in the bundles and in an answer that a call brings back
 W="$T/proj4/.aitf/run1/r1"
 mkdir -p "$W"
 PW=$(cd "$T/proj4" && pwd -P)
@@ -468,7 +484,20 @@ ok "paths: a file:// link into the project becomes a relative path" has "$W/pack
 ok "paths: the project directory itself becomes ./" has "$W/pack/all.md" "root ./ here"
 ok "paths: another directory and another link are left alone" has "$W/pack/all.md" "sibling $PW-old/b.py and file://example.com/x%20y stay"
 ok "paths: the bundle for one role is cleaned too" has "$W/pack/for-leader.md" "plain ./src/a.py:3 here"
-ok "paths: the answer file keeps what the AI wrote" has "$W/coder.answer.md" "plain $PW/src/a.py:3 here"
+ok "paths: pack does not change the answer file" has "$W/coder.answer.md" "plain $PW/src/a.py:3 here"
+W3="$T/proj4/.aitf/run1/r3" # bash 3.2: an empty printf -v unsets its variable, or gives it the result of the printf -v before it
+mkdir -p "$W3"
+printf 'a bare file:// here\nlink [a.py](file://%s/src/a.py) and a bare <file://> there\n' "$enc" >"$W3/researcher.answer.md"
+echo "no links" >"$W3/leader.answer.md"
+ok "paths: a file:// with no path does not stop pack" "$SH" pack "$W3"
+ok "paths: a file:// with no path stays as it is" has "$W3/pack/all.md" "a bare file:// here"
+ok "paths: and does not take the path of the link before it" has "$W3/pack/all.md" "link [a.py](./src/a.py) and a bare <file://> there"
+W2="$T/proj4/.aitf/run1/r2"
+prompts "$W2" coder
+echo STUB-PATH >>"$W2/coder.prompt.md"
+"$SH" run "$W2" >/dev/null
+ok "paths: an answer that a call brings back has ./ for the project directory" has "$W2/coder.answer.md" "at ./src/a.py"
+ok "paths: and no absolute path of it" no has "$W2/coder.answer.md" "$PW"
 
 # 18. the shipped rule files: English text, and the rule numbers that the README cites
 RULES="$REPO/skills/aitf/rules"
@@ -534,12 +563,15 @@ ok "fig: a run with no call and no answer is an error" no "$SH" fig runs/nofig
 
 # 21. fig as an argument of a run: off by default, one fixed line for the last document, and the hints name it
 SK="$REPO/skills/aitf/SKILL.md"
+FH="$REPO/skills/aitf/fig/host.md"
 ok "fig: figures are off unless the request has the argument" has "$SK" "Off by default. Only when the request has the argument \`fig\`"
-ok "fig: the line that asks for figures goes to the last document only" has "$SK" "in the prompt of the run's last document only"
+ok "fig: SKILL.md, which every run reads, names the file with the steps" has "$SK" "argument \`fig\`, read \`fig/host.md\`"
+ok "fig: the steps are not in SKILL.md" no has "$SK" "figbrief"
+ok "fig: the line that asks for figures goes to the last document only" has "$FH" "in the prompt of the run's last document only"
 ok "fig: without matplotlib the figures are the Mermaid line" has "$REPO/skills/aitf/fig/brief-mermaid.md" "FIGURES: at most 2 Mermaid figures, each in a code block marked mermaid with a one-line caption under it"
-ok "fig: the skill gets the instructions from figbrief" has "$SK" "aitf.sh figbrief"
-ok "fig: the skill draws the figures with render" has "$SK" "aitf.sh render <document>"
-ok "fig: the figure of the run is saved in the run directory" has "$SK" "save the output of \`aitf.sh fig <run-dir>\` as \`<run-dir>/process.md\`"
+ok "fig: the skill gets the instructions from figbrief" has "$FH" "aitf.sh figbrief"
+ok "fig: the skill draws the figures with render" has "$FH" "aitf.sh render <document>"
+ok "fig: the figure of the run is saved in the run directory" has "$FH" "save the output of \`aitf.sh fig <run-dir>\` as \`<run-dir>/process.md\`"
 ok "fig: the skill and the four commands that start a run name it in their hints" [ "$(grep -l -- 'argument-hint: .*\[fig\]' "$SK" "$REPO"/commands/*.md | wc -l | tr -d ' ')" -eq 5 ]
 ok "fig: the setup commands do not" no grep -q -- '\[fig\]' "$REPO/commands/deep_setup.md" "$REPO/commands/model_change.md"
 
@@ -798,6 +830,12 @@ fi
 ok "SKILL.md: a plan that uses gdr or an ollama model tagged cloud stops for a yes" has "$REPO/skills/aitf/SKILL.md" 'a paid provider (`gdr`, or an `ollama` model tagged `cloud`)'
 ok "SKILL.md: in a run argument, everything after ollama: is the model" has "$REPO/skills/aitf/SKILL.md" 'For `ollama`, everything after `ollama:` is the model'
 ok "SKILL.md and the commands: no \$ before a digit, which Claude Code replaces with a word of the command's arguments" no grep -qE '\$[0-9]' "$REPO/skills/aitf/SKILL.md" "$REPO"/commands/*.md
+
+JM="$REPO/skills/aitf/modes/judge.md"
+ok "judge.md: the subject is written once and brought into every prompt" has "$JM" "@include ../subject.md"
+ok "judge.md: round 2 brings in the start of the panelist's own round-1 answer" has "$JM" "@include ../r1-opinion/pack/own-<role>.md"
+ok "judge.md: never a round-1 prompt or a whole round-1 answer in round 2" has "$JM" "never a round-1 prompt or a whole round-1 answer"
+ok "judge.md: the coder gets no coding rules unless the subject is code" has "$JM" "Unless the subject is code or a diff"
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
