@@ -52,6 +52,7 @@ coder      = codex gpt-6.2-astra high
 researcher = agy gemini-4-carbon-high
 skeptic    = claude sonnet              # 새 역할도 됩니다
 local      = ollama deepseek-r1:14b     # 로컬 모델
+deepseek   = ollama deepseek-v4-pro:cloud  # 유료, ollama.com에서 실행 (ollama signin)
 rules.skeptic = research                # 그 역할이 받을 규칙 주제
 ```
 
@@ -269,7 +270,7 @@ aitf.sh render <문서>             문서의 aitf-fig 블록을 PDF, SVG, PNG�
 | `claude` | 로그인 | `claude -p`, 읽기·웹 도구만 |
 | `codex` | 로그인 (ChatGPT) | `codex exec`, 읽기 전용 권한 프로필, 내 `config.toml`·플러그인·앱 없이 |
 | `agy` | 로그인 (Google) | `agy --print --sandbox`, 파일 쓰기와 명령 실행 거부 |
-| `ollama` | 로컬 | `ollama run <모델>` |
+| `ollama` | 로컬. `cloud` 태그가 붙은 모델은 ollama.com에서 실행되며 유료 | `ollama run <모델>`. 줄바꿈 제어 코드 없이, Ollama 0.9.0 이상에서는 생각(thinking) 글도 없이 |
 | `gdr` | 유료 API | Gemini Deep Research (`gemini-api`) |
 
 `aitf.sh`가 부른 피어가 내 컴퓨터에서 할 수 있는 일:
@@ -284,13 +285,15 @@ aitf.sh render <문서>             문서의 aitf-fig 블록을 PDF, SVG, PNG�
 
 이 제한은 각 CLI의 권한 기능으로 걸었고, 시험 항목에 적은 버전에서 확인했습니다. 내 CLI 설정이 더 넓게 허용하면(예: Claude Code 설정의 읽기 허용 규칙) 피어도 그만큼 더 할 수 있습니다. Codex 피어는 `~/.codex/config.toml`을 읽지 않으므로, 모델을 적지 않은 `codex` 역할은 Codex의 기본 모델을 씁니다. Codex 피어의 읽기 제한은 Codex의 [권한 프로필](https://learn.chatgpt.com/docs/permissions)(Codex가 베타로 표시한 기능)을 쓰며, 이때 피어 안의 git은 내 전역 git 설정 없이 동작합니다. 내 시스템에서 Codex 피어가 시작되지 않거나 명령을 실행하지 못하면 `AITF_READ=all`로 설정하세요.
 
+프로젝트 설정: `claude` 피어는 사용자 설정만 읽으므로(`--setting-sources user`) 프로젝트의 `.claude` 설정(훅, `env`), `CLAUDE.md`와 `.claude/rules`, 스킬·명령·서브에이전트가 이 피어에 닿지 않습니다. 피어에게 필요한 프로젝트 지침은 `@include`로 프롬프트에 넣으세요. `codex` 피어는 Codex에서 신뢰한 프로젝트에서도 그 프로젝트의 `.codex` 설정을 불러오지 않고 MCP 서버도 띄우지 않습니다. Antigravity는 그 폴더를 Antigravity에서 신뢰하면 작업 공간의 훅(`.agents/hooks.json`)을 불러옵니다. `agy` 피어가 그 훅을 실행하는지는 확인하지 못했습니다.
+
 ## 시험
 
 ```bash
 bash tests/test.sh
 ```
 
-가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(276개 항목, AI를 호출하지 않음. matplotlib이 필요한 41개 항목은 Python 3에 matplotlib이 있을 때만 실행되며, GitHub Actions 워크플로는 matplotlib을 설치하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
+가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(293개 항목, AI를 호출하지 않음. matplotlib이 필요한 41개 항목은 Python 3에 matplotlib이 있을 때만 실행되며, GitHub Actions 워크플로는 matplotlib을 설치하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
 
 실제 CLI로 확인한 것 (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, 0.2.2 줄부터는 1.5.29):
 
@@ -314,10 +317,11 @@ bash tests/test.sh
 | 그림 (0.2.4) | 위의 주장 세 개를 한국어 요청 하나로 쓰고 `fig`가 더하는 `FIGURES` 줄을 넣어 Claude Opus, Codex(effort low), Antigravity에 보냄. 웹 검색 끔: 3회 호출 모두 응답, 10초·12초·44초. 답마다 Mermaid 그림 1개와 그 아래 설명 한 줄이 있었고, 라벨은 모두 큰따옴표 안에 있었으며, 그림 안의 표시 세 가지에 색 점이 붙어 있었음. 그림 3개와, 그 실행의 기록으로 `aitf.sh fig`가 만든 `process.md`를 Mermaid 렌더러(mermaid.ink)가 모두 그렸음(HTTP 200. 일부러 깨뜨린 그림은 400). 보낸 양 32,883 B, 받은 양 3,547 B. 위 행처럼 이전 표시로 잰 것임 |
 | 저널 그림 (0.2.4) | macOS, Python 3.14.4, matplotlib 3.10.8에서 `render`가 테스트 그림(너비 120 mm의 패널 하나, 글리프 9종이 모두 든 너비 183 mm의 패널 셋)을 글꼴이 들어 있고 래스터 이미지가 없는 PDF, 글자 5\~8 pt의 SVG, PNG로 그렸고, `width`를 넘는 그림은 필요한 너비를 알리며 거부했음. matplotlib을 숨기면 `detect`와 `figbrief`는 Mermaid 쪽이 되었고, `render`는 설치할 것을 알렸으며, matplotlib이 필요한 41개 항목을 건너뛰고 테스트가 통과했음. 2026-12-12에 지어낸 한국어 요청 하나를 `figbrief` 출력과 함께 Codex(effort low)에 보냄. 웹 검색 끔: 1회 호출로 응답, 14초, 보낸 양 11,688 B, 받은 양 1,423 B. 그 `aitf-fig` 블록은 처음에 바로 그려졌고(89 x 65 mm, `check` 줄 없음), 다섯 단계마다 카드가 하나씩 숫자, 단위와 함께 있었음. 굵은 카드 제목 안의 한글은 보통 굵기로 그려졌음: matplotlib이 Apple SD Gothic Neo의 보통 굵기만 찾음 |
 | 아이콘 (0.2.4) | 아이콘 300개가 모두 자기 보기 상자 안에 그려졌고(테스트), 전부를 모아 그린 시트에서 구멍이 있는 것까지 원래 세트처럼 보였음(눈으로 확인). 없는 이름은 비슷한 이름과 함께 `check` 줄이 되었음. 2026-12-12에 같은 지어낸 요청을 새 지시와 함께 Codex(effort low, 웹 검색 끔)에 다시 보냄: 1회 호출로 응답, 16초, 보낸 양 11,892 B(204 B 늘어남), 받은 양 1,486 B. 그 블록은 다섯 단계에 `badge=1`부터 `badge=5`까지 붙여 한 줄에 놓고 `width 183`을 썼으며 처음에 바로 그려졌지만(183 x 21 mm, `check` 줄 없음), 아이콘은 쓰지 않았음. 지시에서 아이콘을 따로 된 한 줄로 바꾼 뒤의 두 번째 호출(같은 요청, 16초, 보낸 양 11,958 B, 받은 양 1,524 B)은 다섯 단계 카드마다 아이콘을 하나씩 달았고(microphone, filter, waveform, folder, document), 이름은 모두 찾았으며 블록은 처음에 바로 그려졌음(183 x 33 mm, `check` 줄 없음). 그 줄을 단계 자체에서 고른 평범한 영어 명사를 쓰라고 바꾸고 예에 `icon=intent`와 `icon=reply`를 넣은 뒤의 세 번째 호출(같은 요청, 17초, 보낸 양 12,218 B, 받은 양 1,512 B)은 의도 분류와 응답 생성 단계에 folder와 document 대신 이 두 이름을 썼지만, 3단계에는 세트에 없는 `encoder`를 써서 아이콘 4개와 `check` 줄 1개가 나왔음(183 x 33 mm). 두 예가 시험 요청의 단계를 가리키므로, 이 호출은 다른 주제에서 그 줄이 어떻게 작동하는지 보여 주지 않음 |
+| 프로젝트 설정과 `ollama` 출력 (0.2.4) | 2026-12-12. 표식 파일을 쓰는 훅 두 개를 `.claude/settings.json`에 둔 시험 프로젝트에서, `claude` 역할의 `ping`(Claude Haiku, 보냄 31 B, 받음 3 B)은 이 변경 전에는 두 훅을 모두 실행했고 변경 후에는 하나도 실행하지 않았습니다. Codex 피어처럼 `--ignore-user-config`를 붙여 실행한 `codex exec`(AI 호출 없음: 모델 공급자를 쓰지 않는 로컬 포트로 지정)는 프로젝트를 신뢰한 상태로 표시해도 그 프로젝트의 `.codex/config.toml`을 불러오지 않았고 MCP 서버도 띄우지 않았습니다. `--ignore-user-config` 없이는 둘 다 했습니다. 로컬 `deepseek-r1:1.5b`(Ollama 0.21.0)에 같은 7,890 B 프롬프트를 보내자, 변경 전에는 생각(thinking) 글과 커서 제어 코드 10줄이 든 60줄, 변경 후에는 둘 다 없는 18줄이 나왔습니다(442 B, 6초, 정답) |
 
 표의 처음 7줄은 0.2.0 초기 빌드에서 실행했고 그 뒤로 다시 실행하지 않았습니다. 이후 변경은 오프라인 테스트와 표의 그다음 줄들로 확인했습니다. 0.2.1에서는 그중 `install.sh`, `detect`, `ping`만, 0.2.2에서는 `ping`과 0.2.2 줄만, 0.2.3에서는 Codex `coder` 역할의 `ping`, 0.2.3 줄, `/deep_judge` 전체 실행 줄만, 0.2.4에서는 Codex `coder` 역할의 `ping`과 0.2.4 줄들만 다시 실행했습니다.
 
-확인하지 못한 것: `ollama`와 `gdr`의 실제 호출, 로그아웃 상태에서 `detect`가 내는 표시(둘 다 가짜 CLI로만 검사), ChatGPT 데스크톱 앱, Linux와 Windows에서의 실제 AI 호출, 한국어가 아닌 언어로 한 전체 실행(위의 언어 확인은 AI·언어마다 호출 1회), Antigravity에 MCP 서버를 설정했을 때 Antigravity 피어가 그것을 쓸 수 있는지(시험한 컴퓨터에는 설정된 서버가 없었음), 다른 CLI 버전에서도 위 제한이 같은지, Linux와 Windows에서 Codex 피어의 읽기 제한이 동작하는지(macOS에서만 확인). `fig`를 준 모드별 전체 실행(위의 확인은 AI마다 호출 1회)과, 각 호스트의 대화 창에서 그림이 어떻게 보이는지도 확인하지 못했습니다. 저널 그림에서는 Linux와 Windows의 글꼴(Arial, Helvetica, Liberation Sans, Arimo가 없으면 DejaVu Sans로 그림), Claude와 Gemini 피어가 `aitf-fig` 형식을 따르는지, `FAILED` 줄 뒤의 수정 호출도 확인하지 못했습니다.
+확인하지 못한 것: `gdr`와 `cloud` 태그가 붙은 `ollama` 모델의 실제 호출, 로그아웃 상태에서 `detect`가 내는 표시(둘 다 가짜 CLI로만 검사), ChatGPT 데스크톱 앱, Linux와 Windows에서의 실제 AI 호출, 한국어가 아닌 언어로 한 전체 실행(위의 언어 확인은 AI·언어마다 호출 1회), Antigravity에 MCP 서버를 설정했을 때 Antigravity 피어가 그것을 쓸 수 있는지(시험한 컴퓨터에는 설정된 서버가 없었음), 다른 CLI 버전에서도 위 제한이 같은지, Linux와 Windows에서 Codex 피어의 읽기 제한이 동작하는지(macOS에서만 확인). `fig`를 준 모드별 전체 실행(위의 확인은 AI마다 호출 1회)과, 각 호스트의 대화 창에서 그림이 어떻게 보이는지도 확인하지 못했습니다. 저널 그림에서는 Linux와 Windows의 글꼴(Arial, Helvetica, Liberation Sans, Arimo가 없으면 DejaVu Sans로 그림), Claude와 Gemini 피어가 `aitf-fig` 형식을 따르는지, `FAILED` 줄 뒤의 수정 호출도 확인하지 못했습니다.
 
 ## 한계와 주의
 
@@ -329,6 +333,7 @@ bash tests/test.sh
 - 호출마다 규칙 약 9,100\~10,700바이트가 앞에 붙습니다(기본 역할 기준). Claude Haiku로 판마다 한 번씩 호출해 재 보니, 리더가 받는 규칙의 입력 토큰은 한국어판보다 영어판이 1,177개 적고, 표시와 A.10을 더한 뒤에도 759개 적습니다. 다른 회사의 토크나이저로는 재지 않았습니다. Codex는 호출 한 번에 4,292\~33,666토큰을 썼고(위 시험의 측정값, 한국어 규칙일 때. 웹 검색을 끄면 줄어듭니다), 언어 확인에서는 호출당 2,633\~18,095토큰으로 기록했습니다(웹 검색 끔, effort low).
 - 여러 AI를 쓰면 토큰이 많이 듭니다. Anthropic은 자사 다중 에이전트 시스템이 채팅의 약 15배 토큰을 쓴다고 밝혔습니다. 단순한 질문에는 쓰지 마세요.
 - `gdr` 비용은 Google 문서 추정으로 작업당 약 $1-3입니다 (https://ai.google.dev/gemini-api/docs/deep-research).
+- `cloud` 태그가 붙은 `ollama` 모델(예: `deepseek-v4-pro:cloud`)은 내 컴퓨터에서 실행되지 않습니다. 프롬프트가 ollama.com으로 가고, 사용량은 ollama.com 계정에 청구됩니다. `roles`는 이 모델을 `paid:`에 표시하고, `ping`은 호출하지 않으며, 호스트는 이 모델을 쓰는 실행 전에 묻습니다.
 - 규칙 파일은 영어입니다(0.2.3까지는 한국어). 규칙은 요청한 사람의 언어로 답하고 표시는 영어로 두라고 지시합니다. 네 언어로 한 번씩 호출해 본 확인은 시험 표에 있습니다. 다른 언어의 규칙을 쓰려면 같은 이름의 파일을 `~/.config/aitf/rules/`에 두세요.
 - 로그인 확인은 각 CLI의 상태 명령(`claude auth status`, `codex login status`, `agy models`)의 성공 여부로 합니다. 실제 연결은 `ping`으로 확인하세요.
 - macOS에서 만들고 실제 AI 호출을 시험했습니다. Linux와 Windows(Git Bash)는 자동 시험(가짜 CLI)으로만 확인합니다. Git Bash에서는 AI가 Windows 형태(`C:\...`)로 적은 프로젝트 경로는 `./`로 바뀌지 않습니다.

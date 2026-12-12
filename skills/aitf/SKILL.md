@@ -16,7 +16,7 @@ You are the **host**: the AI the user is talking to. You conduct the run. The ot
 
 - A role is **yours** when its provider is the CLI you are running in and its model is the model you are running as right now (an alias such as `opus` matches any version of that model, and `-` matches any model). Do its work in this session and never dispatch it. Every other role is a peer, including one that names your CLI with a different model.
 - If the leader is yours, you lead. If the leader is a peer, you only conduct: its verdict stands, and you may add a dissent under it.
-- Changes for one run come from the user's words or from `role=provider:model:effort` arguments. Write them to `<run-dir>/roles.conf` as lines `role = provider model effort` (`-` keeps a default). New role names are allowed. Lasting changes go to `./.aitf/roles.conf` or `~/.config/aitf/roles.conf`, and only when the user asks for them.
+- Changes for one run come from the user's words or from `role=provider:model:effort` arguments. Write them to `<run-dir>/roles.conf` as lines `role = provider model effort` (`-` keeps a default). For `ollama`, everything after `ollama:` is the model, tag included (`local=ollama:deepseek-r1:14b` is the line `local = ollama deepseek-r1:14b`), and there is no effort. New role names are allowed. Lasting changes go to `./.aitf/roles.conf` or `~/.config/aitf/roles.conf`, and only when the user asks for them.
 - `-name` drops a provider. When a provider is dropped, missing or fails, give its role to another AI in the cast and say so. Never write a peer's answer yourself.
 
 ## 2. Rules
@@ -26,7 +26,7 @@ You are the **host**: the AI the user is talking to. You conduct the run. The ot
 ## 3. Run
 
 1. Pick the mode and read its file in `modes/`: `research.md` (deep_research), `judge.md` (deep_judge), `task.md` or `setup.md` (deep_setup: connections, roles, models; model_change: roles and models only).
-2. Plan. State the goal and done-when in at most three lines, then show a table: role | AI, model, effort | this session or peer call | job in this run. The command is the user's go-ahead, so show the plan and start. Stop for an answer only when the request is ambiguous in a way that changes the work, or when the plan includes a paid provider (`gdr`) or write mode. This plan step replaces the per-step approval in core B (HITL) for an AiTF run.
+2. Plan. State the goal and done-when in at most three lines, then show a table: role | AI, model, effort | this session or peer call | job in this run. The command is the user's go-ahead, so show the plan and start. Stop for an answer only when the request is ambiguous in a way that changes the work, or when the plan includes a paid provider (`gdr`, or an `ollama` model tagged `cloud`) or write mode. This plan step replaces the per-step approval in core B (HITL) for an AiTF run.
 3. Make the run directory `.aitf/<yyyymmdd-hhmm>-<slug>/`, with one numbered subdirectory per round.
 4. Per round: write `<round>/<role>.prompt.md` for each peer role, run `aitf.sh run <round-dir>`, then read `<role>.answer.md`. The command prints `ok` or `FAILED` per role with the bytes sent and received, and the reason for a failure is in `<role>.answer.md.log`.
 5. Your own answer for a round goes to `<role>.answer.md` in the same directory, written **before you read any peer answer** of that round. Start `aitf.sh run` as a background job and write yours meanwhile. If your host has no background jobs, write yours first.
@@ -64,10 +64,10 @@ Answer in the user's language: the conclusion first, then where the files are, a
 
 | Name | Access | Runs | Notes |
 |---|---|---|---|
-| `claude` | login | `claude -p` | file tools (project directory only) and web tools; `AITF_SEARCH=0` removes the web tools |
+| `claude` | login | `claude -p` | file tools (project directory only) and web tools; `AITF_SEARCH=0` removes the web tools. Reads only the user's settings: a project's `.claude` settings and hooks, `CLAUDE.md`, rules, skills and subagents do not reach it, so bring the project instructions it needs in with `@include` |
 | `codex` | login | `codex exec` (read-only permission profile) | web search on; `AITF_SEARCH=0` turns it off. Runs without the user's `config.toml`, plugins and apps, so it has no MCP tools; a role with no model gets Codex's default model, and a role with no effort is sent without one (the effort in `config.toml` is not used). Its commands read the project directory and system folders only, and run only system tools and Codex's own |
 | `agy` | login | `agy --print --sandbox` | Antigravity CLI (Gemini): web search but no page fetch, no commands, no file writes |
-| `ollama` | local | `ollama run <model>` | any local model, for example `local = ollama deepseek-r1:14b` |
-| `gdr` | paid API | Gemini Deep Research through `gemini-api` | Google estimates about $1-3 per task: state the cost and get a yes every time |
+| `ollama` | local, or paid (`cloud` tag) | `ollama run <model>` | any local model, for example `local = ollama deepseek-r1:14b`. A model tagged `cloud` (`deepseek-v4-pro:cloud`, `gpt-oss:120b-cloud`) runs on ollama.com after `ollama signin`: the prompt goes there and the use is billed to that account. `aitf.sh roles` lists it under `paid:` and `ping` does not call it |
+| `gdr` | paid API | Gemini Deep Research through `gemini-api` | Google estimates about USD 1-3 per task: state the cost and get a yes every time |
 
 `AITF_TIMEOUT` is seconds per call (default 1200). The Deep research features of the ChatGPT and Gemini apps have no CLI: the user exports a report by hand and adds it with `+file <path>`. Never drive a chat web UI through a browser to pull its output.

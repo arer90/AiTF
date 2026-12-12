@@ -52,6 +52,7 @@ coder      = codex gpt-6.2-astra high
 researcher = agy gemini-4-carbon-high
 skeptic    = claude sonnet              # 也可以新增角色
 local      = ollama deepseek-r1:14b     # 本地模型
+deepseek   = ollama deepseek-v4-pro:cloud  # 付费，在 ollama.com 上运行（ollama signin）
 rules.skeptic = research                # 该角色接收的规则主题
 ```
 
@@ -269,7 +270,7 @@ aitf.sh render <文档>             把文档中的 aitf-fig 代码块画成 PDF
 | `claude` | 登录 | `claude -p`，仅读取和网页工具 |
 | `codex` | 登录（ChatGPT） | `codex exec`，使用只读的权限配置文件，不加载你的 `config.toml`、插件和应用 |
 | `agy` | 登录（Google） | `agy --print --sandbox`，拒绝写入文件和执行命令 |
-| `ollama` | 本地 | `ollama run <模型>` |
+| `ollama` | 本地。带 `cloud` 标签的模型在 ollama.com 上运行，付费 | `ollama run <模型>`，不含换行控制码；Ollama 0.9.0 及以上也不含思考（thinking）文字 |
 | `gdr` | 付费 API | Gemini Deep Research（`gemini-api`） |
 
 `aitf.sh` 调用的对等方在你的电脑上能做的事：
@@ -284,13 +285,15 @@ aitf.sh render <文档>             把文档中的 aitf-fig 代码块画成 PDF
 
 这些限制通过各 CLI 自身的权限功能设置，并已在测试一节所列的版本上确认。如果你自己的 CLI 设置允许更大的范围（例如 Claude Code 设置中的读取许可规则），对等方也可能相应地做更多的事。Codex 对等方不读取 `~/.codex/config.toml`，因此未指定模型的 `codex` 角色会使用 Codex 的默认模型。 Codex 对等方的读取限制使用 Codex 的[权限配置文件](https://learn.chatgpt.com/docs/permissions)（Codex 标为测试版的功能），此时对等方内的 git 不使用你的全局 git 配置。如果在你的系统上 Codex 对等方无法启动或无法执行命令，请设置 `AITF_READ=all`。
 
+项目设置：`claude` 对等方只读取你的用户设置（`--setting-sources user`），因此项目的 `.claude` 设置（钩子、`env`）、`CLAUDE.md` 和 `.claude/rules`，以及技能、命令和子代理都不会作用于它。对等方需要的项目说明，请用 `@include` 放进提示中。`codex` 对等方即使在你于 Codex 中信任过的项目里，也不加载该项目的 `.codex` 设置，也不启动其 MCP 服务器。在 Antigravity 中信任某个文件夹后，Antigravity 会加载该工作区的钩子（`.agents/hooks.json`）；`agy` 对等方是否运行这些钩子尚未确认。
+
 ## 测试
 
 ```bash
 bash tests/test.sh
 ```
 
-用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（276 项，不调用 AI；其中需要 matplotlib 的 41 项只在 Python 3 装有 matplotlib 时运行，GitHub Actions 工作流不安装 matplotlib）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
+用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（293 项，不调用 AI；其中需要 matplotlib 的 41 项只在 Python 3 装有 matplotlib 时运行，GitHub Actions 工作流不安装 matplotlib）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
 
 用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28，从 0.2.2 那一行起为 1.5.29）：
 
@@ -314,10 +317,11 @@ bash tests/test.sh
 | 图（0.2.4） | 把上面的三条主张写成一个韩语请求，加上 `fig` 所添加的 `FIGURES` 行，发送给 Claude Opus、Codex（effort low）和 Antigravity，关闭网页搜索：3 次调用全部有回答，用时 10 秒、12 秒、44 秒。每个回答都有 1 张 Mermaid 图，图下有一行说明，所有标签都在双引号内，图中的三种标记都带色点。这 3 张图，以及 `aitf.sh fig` 根据该次运行的记录生成的 `process.md`，都由 Mermaid 渲染器（mermaid.ink）成功绘制（HTTP 200；故意写坏的图返回 400）。发送 32,883 B，接收 3,547 B。与上一行一样，用旧标记测得 |
 | 期刊图（0.2.4） | 在 macOS、Python 3.14.4、matplotlib 3.10.8 上，`render` 把测试图（一个宽 120 mm 的分图；三个分图、含全部 9 种小图形、宽 183 mm）画成嵌入字体且没有栅格图像的 PDF、文字 5\~8 pt 的 SVG 和 PNG；对超出 `width` 的图拒绝绘制，并给出所需宽度。隐藏 matplotlib 时，`detect` 和 `figbrief` 给出 Mermaid 形式，`render` 说明要安装什么，测试在跳过需要 matplotlib 的 41 项检查后通过。2026-12-12 把一个虚构的韩语请求连同 `figbrief` 的输出发送给 Codex（effort low），关闭网页搜索：1 次调用，有回答，14 秒，发送 11,688 B，接收 1,423 B。其 `aitf-fig` 代码块第一次就画成（89 x 65 mm，没有 `check` 行），五个步骤各一张卡片，各带数字和单位。粗体卡片标题中的韩文按常规字重绘制：matplotlib 只找到 Apple SD Gothic Neo 的常规字重 |
 | 图标（0.2.4） | 300 个图标都画在各自的视图框内（测试），在汇总全部图标的一张图上，带孔的图标也与原图标集一致（目视）。没有的名称生成了带相近名称的 `check` 行。2026-12-12 把同一个虚构请求连同新的指令再次发送给 Codex（effort low，关闭网页搜索）：1 次调用，有回答，16 秒，发送 11,892 B（多 204 B），接收 1,486 B。其代码块把五个步骤用 `badge=1` 到 `badge=5` 排成一行并使用 `width 183`，第一次就画成（183 x 21 mm，没有 `check` 行），但没有使用图标。在指令中把图标改为单独一行后的第二次调用（同一请求，16 秒，发送 11,958 B，接收 1,524 B）给五个步骤卡片各加了一个图标（microphone、filter、waveform、folder、document），所有名称都能找到，代码块第一次就画成（183 x 33 mm，没有 `check` 行）。把该行改为要求使用取自步骤本身的英文普通名词、并在示例中加入 `icon=intent` 和 `icon=reply` 之后的第三次调用（同一请求，17 秒，发送 12,218 B，接收 1,512 B）在意图分类和回答生成步骤上用这两个名称代替了 folder 和 document，但第 3 步用了图标集中没有的 `encoder`，结果是 4 个图标和 1 行 `check`（183 x 33 mm）。两个示例指向测试请求中的步骤，因此这次调用不能说明该行在其他主题上的效果 |
+| 项目设置与 `ollama` 输出（0.2.4） | 2026-12-12。在 `.claude/settings.json` 中放了两个写标记文件的钩子的测试项目里，`claude` 角色的 `ping`（Claude Haiku，发送 31 B，接收 3 B）在此改动前运行了两个钩子，改动后一个也没有运行。像 Codex 对等方一样加上 `--ignore-user-config` 运行 `codex exec`（未调用 AI：模型提供方指向一个未使用的本地端口），即使把项目标为已信任，也没有加载该项目的 `.codex/config.toml`，也没有启动其 MCP 服务器；不加 `--ignore-user-config` 时两者都发生了。向本地 `deepseek-r1:1.5b`（Ollama 0.21.0）发送同一个 7,890 B 的提示，改动前得到 60 行，含思考（thinking）文字和 10 行光标控制码；改动后得到两者都没有的 18 行（442 B，6 秒，答案正确） |
 
 表中前 7 行是在 0.2.0 早期构建上运行的，之后没有再次运行。此后的改动通过离线测试和表中其后的各行确认。在 0.2.1 中只重新运行了其中的 `install.sh`、`detect`、`ping`，在 0.2.2 中只重新运行了 `ping` 和 0.2.2 那一行，在 0.2.3 中只重新运行了 Codex `coder` 角色的 `ping`、0.2.3 那一行和完整运行 `/deep_judge` 的那一行，在 0.2.4 中只重新运行了 Codex `coder` 角色的 `ping` 和 0.2.4 的各行。
 
-未能确认的：`ollama` 和 `gdr` 的真实调用，未登录状态下 `detect` 的显示（两者都只用模拟的 CLI 检查过），ChatGPT 桌面应用，在 Linux 和 Windows 上的真实 AI 调用，用韩语以外的语言进行的完整运行（上面的语言检查是每个 AI、每种语言各调用一次），在 Antigravity 中设置了 MCP 服务器时 Antigravity 对等方能否使用它（测试用的电脑上没有设置服务器），在其他 CLI 版本上上述限制是否相同，Codex 对等方的读取限制在 Linux 和 Windows 上是否有效（只在 macOS 上确认过）。带 `fig` 的各模式完整运行（上面的检查是每个 AI 调用一次），以及图在各宿主的聊天窗口中如何显示，也未能确认。期刊图方面，Linux 和 Windows 上的字体（没有 Arial、Helvetica、Liberation Sans 或 Arimo 时用 DejaVu Sans 绘制）、Claude 和 Gemini 对等方是否遵循 `aitf-fig` 格式，以及收到 `FAILED` 行后的修正调用，也未能确认。
+未能确认的：`gdr` 和带 `cloud` 标签的 `ollama` 模型的真实调用，未登录状态下 `detect` 的显示（两者都只用模拟的 CLI 检查过），ChatGPT 桌面应用，在 Linux 和 Windows 上的真实 AI 调用，用韩语以外的语言进行的完整运行（上面的语言检查是每个 AI、每种语言各调用一次），在 Antigravity 中设置了 MCP 服务器时 Antigravity 对等方能否使用它（测试用的电脑上没有设置服务器），在其他 CLI 版本上上述限制是否相同，Codex 对等方的读取限制在 Linux 和 Windows 上是否有效（只在 macOS 上确认过）。带 `fig` 的各模式完整运行（上面的检查是每个 AI 调用一次），以及图在各宿主的聊天窗口中如何显示，也未能确认。期刊图方面，Linux 和 Windows 上的字体（没有 Arial、Helvetica、Liberation Sans 或 Arimo 时用 DejaVu Sans 绘制）、Claude 和 Gemini 对等方是否遵循 `aitf-fig` 格式，以及收到 `FAILED` 行后的修正调用，也未能确认。
 
 ## 限制与注意事项
 
@@ -329,6 +333,7 @@ bash tests/test.sh
 - 每次调用前会附加约 9,100\~10,700 字节的规则（默认角色）。用 Claude Haiku 对每个版本各调用一次测得：组长收到的规则，英文版比韩文版少 1,177 个输入 token，加入标记和 A.10 之后仍少 759 个。未用其他厂商的分词器测量。Codex 每次调用使用了 4,292\~33,666 个 token（上述测试的实测值，当时为韩文规则；关闭网页搜索后会减少），在语言检查中每次调用记录为 2,633\~18,095 个 token（关闭网页搜索，effort low）。
 - 使用多个 AI 会消耗大量 token。Anthropic 表示其多智能体系统使用的 token 约为聊天的 15 倍。简单问题请不要使用。
 - `gdr` 的费用按 Google 文档估算约为每个任务 $1-3（ https://ai.google.dev/gemini-api/docs/deep-research ）。
+- 带 `cloud` 标签的 `ollama` 模型（例如 `deepseek-v4-pro:cloud`）不在你的电脑上运行：提示会发送到 ollama.com，用量计入你的 ollama.com 账户。`roles` 把它列在 `paid:` 下，`ping` 不调用它，主机在使用它的运行之前会先询问。
 - 规则文件用英语编写（0.2.3 及之前为韩语）。规则要求用请求者的语言作答，并让标记保持英文。用四种语言各调用一次的检查见测试表。要使用其他语言的规则，请把同名文件放到 `~/.config/aitf/rules/`。
 - 登录确认依据各 CLI 状态命令（`claude auth status`、`codex login status`、`agy models`）是否成功。实际连接请用 `ping` 确认。
 - 在 macOS 上开发并测试了真实 AI 调用。Linux 和 Windows（Git Bash）只通过自动测试（模拟的 CLI）确认。在 Git Bash 中，AI 以 Windows 形式（`C:\...`）写出的项目路径不会被替换为 `./`。

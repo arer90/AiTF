@@ -52,6 +52,7 @@ coder      = codex gpt-6.2-astra high
 researcher = agy gemini-4-carbon-high
 skeptic    = claude sonnet              # 新しいロールも使えます
 local      = ollama deepseek-r1:14b     # ローカルモデル
+deepseek   = ollama deepseek-v4-pro:cloud  # 有料、ollama.com で実行 (ollama signin)
 rules.skeptic = research                # そのロールが受け取るルールのトピック
 ```
 
@@ -269,7 +270,7 @@ aitf.sh render <文書>                 文書の aitf-fig ブロックを PDF�
 | `claude` | ログイン | `claude -p`、読み取り・Web ツールのみ |
 | `codex` | ログイン (ChatGPT) | `codex exec`、読み取り専用の権限プロファイル、自分の `config.toml`・プラグイン・アプリなし |
 | `agy` | ログイン (Google) | `agy --print --sandbox`、ファイル書き込みとコマンド実行は拒否 |
-| `ollama` | ローカル | `ollama run <モデル>` |
+| `ollama` | ローカル。`cloud` タグのモデルは ollama.com で実行され、有料 | `ollama run <モデル>`。折り返しの制御コードなし、Ollama 0.9.0 以降では思考(thinking)の文もなし |
 | `gdr` | 有料 API | Gemini Deep Research (`gemini-api`) |
 
 `aitf.sh` が呼び出したピアが自分のコンピューターでできること:
@@ -284,13 +285,15 @@ aitf.sh render <文書>                 文書の aitf-fig ブロックを PDF�
 
 これらの制限は各 CLI の権限機能で設定しており、テストの項に記載したバージョンで確認しました。自分の CLI 設定がより広く許可している場合(例:Claude Code の設定にある読み取り許可ルール)、ピアもその分だけ多くのことができる可能性があります。Codex ピアは `~/.codex/config.toml` を読み込まないため、モデルを指定していない `codex` ロールは Codex のデフォルトモデルを使います。 Codex ピアの読み取り制限は Codex の[権限プロファイル](https://learn.chatgpt.com/docs/permissions)(Codex がベータと表示している機能)を使っており、このときピア内の git は自分のグローバル git 設定なしで動作します。自分の環境で Codex ピアが起動しない、またはコマンドを実行できない場合は、`AITF_READ=all` を設定してください。
 
+プロジェクトの設定:`claude` ピアはユーザー設定だけを読むため(`--setting-sources user`)、プロジェクトの `.claude` 設定(フック、`env`)、`CLAUDE.md` と `.claude/rules`、スキル・コマンド・サブエージェントはこのピアに届きません。ピアに必要なプロジェクトの指示は `@include` でプロンプトに入れてください。`codex` ピアは、Codex で信頼したプロジェクトでも、そのプロジェクトの `.codex` 設定を読み込まず、MCP サーバーも起動しません。Antigravity は、そのフォルダーを Antigravity で信頼すると、ワークスペースのフック(`.agents/hooks.json`)を読み込みます。`agy` ピアがそのフックを実行するかどうかは確認していません。
+
 ## テスト
 
 ```bash
 bash tests/test.sh
 ```
 
-スタブ CLI で `aitf.sh` と `install.sh` を検査します(276 項目、AI は呼び出しません。matplotlib が必要な 41 項目は Python 3 に matplotlib があるときだけ実行され、GitHub Actions のワークフローは matplotlib をインストールしません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
+スタブ CLI で `aitf.sh` と `install.sh` を検査します(293 項目、AI は呼び出しません。matplotlib が必要な 41 項目は Python 3 に matplotlib があるときだけ実行され、GitHub Actions のワークフローは matplotlib をインストールしません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
 
 実際の CLI で確認したこと (2026-12-11、macOS 27.2.1、bash 3.2.57、Claude Code 2.1.341、Codex CLI 0.175.0、Antigravity CLI 1.5.28、0.2.2 の行以降は 1.5.29):
 
@@ -314,10 +317,11 @@ bash tests/test.sh
 | 図 (0.2.4) | 上記の 3 つの主張を韓国語の依頼 1 件にまとめ、`fig` が加える `FIGURES` の行を入れて、Claude Opus、Codex(effort low)、Antigravity に送信。Web 検索オフ:3 回の呼び出しすべてが応答、10 秒・12 秒・44 秒。どの回答にも Mermaid の図が 1 つとその下に説明の行があり、ラベルはすべて二重引用符の中にあり、図の中の 3 つのマークには色の丸が付いていました。3 つの図と、その実行の記録から `aitf.sh fig` が作った `process.md` を、Mermaid のレンダラー(mermaid.ink)がすべて描画しました(HTTP 200。わざと壊した図は 400)。送信 32,883 B、受信 3,547 B。上の行と同じく以前のマークで測ったもの |
 | ジャーナル図 (0.2.4) | macOS、Python 3.14.4、matplotlib 3.10.8 で、`render` がテスト用の図(幅 120 mm のパネル 1 つ、9 種類のグリフをすべて含む幅 183 mm のパネル 3 つ)を、フォントを埋め込みラスター画像のない PDF、文字 5 pt 以上 8 pt 以下の SVG、PNG として描き、`width` を超える図は必要な幅を示して拒否しました。matplotlib を隠すと、`detect` と `figbrief` は Mermaid の形になり、`render` はインストールするものを示し、matplotlib が必要な 41 項目を飛ばしてテストは通りました。2026-12-12 に、架空の韓国語の依頼 1 件を `figbrief` の出力と一緒に Codex(effort low)に送信。Web 検索オフ:1 回の呼び出しで応答、14 秒、送信 11,688 B、受信 1,423 B。その `aitf-fig` ブロックは最初の試みで描画され(89 x 65 mm、`check` の行なし)、5 つの段階ごとにカードが 1 枚ずつ、数値と単位付きでありました。太字のカードタイトルの中のハングルは標準の太さで描かれました:matplotlib は Apple SD Gothic Neo の標準の太さしか見つけませんでした |
 | アイコン (0.2.4) | 300 個のアイコンはすべて自分のビューボックス内に描かれ(テスト)、全部をまとめたシートでは穴のあるものも元のセットどおりに見えました(目視)。ない名前は近い名前と一緒に `check` の行になりました。2026-12-12 に、同じ架空の依頼を新しい指示と一緒に Codex(effort low、Web 検索オフ)に再送信:1 回の呼び出しで応答、16 秒、送信 11,892 B(204 B 増)、受信 1,486 B。そのブロックは 5 つの段階に `badge=1` から `badge=5` を付けて 1 行に並べ、`width 183` を使い、最初の試みで描画されました(183 x 21 mm、`check` の行なし)が、アイコンは使いませんでした。指示でアイコンを独立した 1 行にした後の 2 回目の呼び出し(同じ依頼、16 秒、送信 11,958 B、受信 1,524 B)では、5 つの段階カードそれぞれにアイコンが 1 つ付き(microphone、filter、waveform、folder、document)、名前はすべて見つかり、ブロックは最初の試みで描画されました(183 x 33 mm、`check` の行なし)。その行を段階そのものから取った英語の普通名詞を使うよう変え、例に `icon=intent` と `icon=reply` を入れた後の 3 回目の呼び出し(同じ依頼、17 秒、送信 12,218 B、受信 1,512 B)は、意図分類と応答生成の段階に folder と document の代わりにこの 2 つの名前を使いましたが、段階 3 にはセットにない `encoder` を使ったため、アイコン 4 個と `check` の行 1 つになりました(183 x 33 mm)。2 つの例はテスト用の依頼の段階を指すため、この呼び出しは別の主題でその行がどう働くかを示しません |
+| プロジェクトの設定と `ollama` の出力 (0.2.4) | 2026-12-12。マーカーファイルを書くフックを 2 つ `.claude/settings.json` に置いたテストプロジェクトで、`claude` ロールの `ping`(Claude Haiku、送信 31 B、受信 3 B)は、この変更の前は両方のフックを実行し、変更後はどちらも実行しませんでした。Codex ピアと同じく `--ignore-user-config` を付けて実行した `codex exec`(AI 呼び出しなし:モデルプロバイダーを使われていないローカルポートに向けた)は、プロジェクトを信頼済みにしても、そのプロジェクトの `.codex/config.toml` を読み込まず、MCP サーバーも起動しませんでした。`--ignore-user-config` なしではどちらも行いました。ローカルの `deepseek-r1:1.5b`(Ollama 0.21.0)に同じ 7,890 B のプロンプトを送ると、変更前は思考(thinking)の文とカーソル制御コード 10 行を含む 60 行、変更後はどちらもない 18 行でした(442 B、6 秒、正解) |
 
 表の最初の 7 行は 0.2.0 の初期ビルドで実行し、その後は再実行していません。以降の変更はオフラインテストと表のそれ以降の行で確認しています。0.2.1 ではそのうち `install.sh`、`detect`、`ping` だけを、0.2.2 では `ping` と 0.2.2 の行だけを、0.2.3 では Codex の `coder` ロールの `ping`、0.2.3 の行、`/deep_judge` の全体実行の行だけを、0.2.4 では Codex の `coder` ロールの `ping` と 0.2.4 の各行だけを再実行しました。
 
-確認できていないこと:`ollama` と `gdr` の実際の呼び出し、ログアウト状態で `detect` が出す表示(どちらもスタブ CLI でのみ検査)、ChatGPT デスクトップアプリ、Linux と Windows での実際の AI 呼び出し、韓国語以外の言語での全体実行(上記の言語確認は AI・言語ごとに 1 回の呼び出し)、Antigravity に MCP サーバーを設定した場合に Antigravity ピアがそれを使えるかどうか(テストしたコンピューターには設定されたサーバーがなかった)、他の CLI バージョンでも上記の制限が同じかどうか、Linux と Windows で Codex ピアの読み取り制限が働くかどうか(macOS でのみ確認)。`fig` を付けたモードごとの全体実行(上記の確認は AI ごとに 1 回の呼び出し)と、各ホストのチャット画面で図がどう表示されるかも確認できていません。ジャーナル図については、Linux と Windows のフォント(Arial、Helvetica、Liberation Sans、Arimo がなければ DejaVu Sans で描く)、Claude と Gemini のピアが `aitf-fig` 形式に従うかどうか、`FAILED` の行の後の修正呼び出しも確認できていません。
+確認できていないこと:`gdr` と、`cloud` タグの `ollama` モデルの実際の呼び出し、ログアウト状態で `detect` が出す表示(どちらもスタブ CLI でのみ検査)、ChatGPT デスクトップアプリ、Linux と Windows での実際の AI 呼び出し、韓国語以外の言語での全体実行(上記の言語確認は AI・言語ごとに 1 回の呼び出し)、Antigravity に MCP サーバーを設定した場合に Antigravity ピアがそれを使えるかどうか(テストしたコンピューターには設定されたサーバーがなかった)、他の CLI バージョンでも上記の制限が同じかどうか、Linux と Windows で Codex ピアの読み取り制限が働くかどうか(macOS でのみ確認)。`fig` を付けたモードごとの全体実行(上記の確認は AI ごとに 1 回の呼び出し)と、各ホストのチャット画面で図がどう表示されるかも確認できていません。ジャーナル図については、Linux と Windows のフォント(Arial、Helvetica、Liberation Sans、Arimo がなければ DejaVu Sans で描く)、Claude と Gemini のピアが `aitf-fig` 形式に従うかどうか、`FAILED` の行の後の修正呼び出しも確認できていません。
 
 ## 制限と注意
 
@@ -329,6 +333,7 @@ bash tests/test.sh
 - 呼び出しごとにルール約 9,100〜10,700 バイトが先頭に付きます(既定のロールの場合)。各版につき Claude Haiku を 1 回呼び出して測ったところ、リーダーが受け取るルールの入力トークンは、韓国語版より英語版のほうが 1,177 少なく、マークと A.10 を加えた後でも 759 少なくなりました。他社のトークナイザーでは測っていません。Codex は 1 回の呼び出しで 4,292〜33,666 トークンを使い(上記テストの測定値、韓国語のルールのとき。Web 検索をオフにすると減ります)、言語確認では 1 回あたり 2,633〜18,095 トークンと記録しました(Web 検索オフ、effort low)。
 - 複数の AI を使うとトークンを多く消費します。Anthropic は自社のマルチエージェントシステムがチャットの約 15 倍のトークンを使うと公表しています。単純な質問には使わないでください。
 - `gdr` のコストは、Google のドキュメント (https://ai.google.dev/gemini-api/docs/deep-research) の推定で作業あたり約 $1-3 です。
+- `cloud` タグの `ollama` モデル(例:`deepseek-v4-pro:cloud`)は手元のコンピューターでは動きません。プロンプトは ollama.com に送られ、利用分は ollama.com のアカウントに請求されます。`roles` はこのモデルを `paid:` に示し、`ping` は呼び出さず、ホストはこのモデルを使う実行の前に確認します。
 - ルールファイルは英語です(0.2.3 までは韓国語)。ルールは、依頼者の言語で回答し、マークは英語のままにするよう指示しています。4 つの言語で 1 回ずつ呼び出した確認は、テストの表にあります。別の言語のルールを使うには、同じ名前のファイルを `~/.config/aitf/rules/` に置いてください。
 - ログインの確認は、各 CLI の状態コマンド(`claude auth status`、`codex login status`、`agy models`)が成功するかどうかで行います。実際の接続は `ping` で確認してください。
 - macOS で開発し、実際の AI 呼び出しをテストしました。Linux と Windows(Git Bash)は自動テスト(スタブ CLI)でのみ確認しています。Git Bash では、AI が Windows 形式(`C:\...`)で書いたプロジェクトのパスは `./` に置き換わりません。

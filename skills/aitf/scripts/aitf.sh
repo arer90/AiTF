@@ -16,6 +16,8 @@
 #
 # A role is a line "<role> = <provider> [model] [effort]" in roles.conf; "-" keeps the CLI's own default.
 # Providers: claude | codex | agy (login) - ollama (local) - gdr (Gemini Deep Research API, paid).
+#   An ollama model tagged cloud (<name>:cloud, <name>:<size>-cloud) runs on ollama.com and is paid too:
+#   roles lists the paid roles, and ping never calls them.
 # First match wins: <dir>/roles.conf, <dir>/../roles.conf, <project>/.aitf/roles.conf,
 #   ~/.config/aitf/roles.conf, then the roles.conf shipped with this skill.
 # Every prompt is sent as rules/core.md + the topics of "rules.<role> = ..." + the prompt file, in which
@@ -110,6 +112,14 @@ spec_of() { # spec_of <role> <dir> -> "provider [model] [effort]"; a provider na
   case $1 in claude | codex | agy | ollama | gdr) printf '%s' "$1" ;; *) return 1 ;; esac
 }
 
+paid() { # paid <provider> [model]: the call is billed and the prompt leaves this computer (gdr, an ollama cloud model)
+  case $1 in
+    gdr) return 0 ;;
+    ollama) case ${2:-} in *:cloud | *:*-cloud) return 0 ;; esac ;;
+  esac
+  return 1
+}
+
 role_names() { # every role named in the lookup chain, shipped ones first
   local d=$1 f
   for f in "$SKILL/roles.conf" "$USERCONF/roles.conf" "$PROJ/roles.conf" ${d:+"$d/../roles.conf" "$d/roles.conf"}; do
@@ -167,7 +177,8 @@ call() { # call <provider> <model> <effort> <prompt-file> <answer-file> <write: 
   case $p in
     claude)
       # The file tools are offered but not pre-approved: claude then reads below its own directory only.
-      exec env -u CLAUDECODE claude -p --strict-mcp-config \
+      # claude -p asks no folder trust, so a project's .claude settings (hooks, env) would apply: read the user's only.
+      exec env -u CLAUDECODE claude -p --strict-mcp-config --setting-sources user \
         --tools "Read,Grep,Glob${web:+,$web}" ${web:+--allowedTools "$web"} \
         ${m:+--model "$m"} ${e:+--effort "$e"} <"$in" >"$out" 2>"$out.log" ;;
     codex)
@@ -192,7 +203,11 @@ call() { # call <provider> <model> <effort> <prompt-file> <answer-file> <write: 
         ${m:+--model "$m"} ${e:+--effort "$e"} --print "$(cat "$in")" >"$out" 2>"$out.log" </dev/null ;;
     ollama)
       [ -n "$m" ] || { echo "ollama needs a model: <role> = ollama <model>" >"$out.log"; exit 2; }
-      exec ollama run "$m" <"$in" >"$out" 2>"$out.log" ;;
+      # Without these flags the answer holds the model's thinking text and the cursor codes of word wrap.
+      # --hidethinking came in Ollama 0.9.0, and an older ollama stops at a flag it does not know.
+      set -- --nowordwrap
+      if ollama run --help </dev/null 2>/dev/null | grep -q -- --hidethinking; then set -- "$@" --hidethinking; fi
+      exec ollama run "$@" "$m" <"$in" >"$out" 2>"$out.log" ;;
     gdr)
       exec gemini-api agent run "$(cat "$in")" --agent "${m:-deep-research-preview-04-2026}" >"$out" 2>"$out.log" </dev/null ;;
   esac
@@ -441,7 +456,7 @@ render() { # render <document>: draw its aitf-fig blocks to <dir>/figures/<name>
 }
 
 roles() { # roles [dir]
-  local d=$1 r spec cli
+  local d=$1 r spec cli costly=
   anchor "$d"
   printf '%-12s %-8s %-24s %-8s %-8s %s\n' ROLE PROVIDER MODEL EFFORT CLI RULES
   for r in $(role_names "$d"); do
@@ -451,7 +466,9 @@ roles() { # roles [dir]
     [ "$cli" = gdr ] && cli=gemini-api
     if command -v "$cli" >/dev/null 2>&1; then cli=found; else cli=missing; fi
     printf '%-12s %-8s %-24s %-8s %-8s %s\n' "$r" "$1" "${2:--}" "${3:--}" "$cli" "core $(conf_get "rules.$r" "$d")"
+    if paid "$1" "${2:-}"; then costly="$costly $r"; fi
   done
+  [ -z "$costly" ] || echo "paid:$costly - each call is billed and sends the prompt off this computer; ping never calls these"
   if [ -f "$USERCONF/roles.conf" ]; then
     echo "your settings: $USERCONF/roles.conf"
   elif [ ! -f "$PROJ/roles.conf" ]; then
@@ -497,10 +514,12 @@ ping() { # ping [role ...]: one short call per distinct setting, without rules o
       rc=1
       continue
     fi
-    case $spec in gdr*) echo "skipped $r  ($spec: paid API, never called by ping)"; continue ;; esac
+    if paid $spec; then echo "skipped $r  ($spec: paid, never called by ping)"; continue; fi
     case $seen in *"|$spec|"*) echo "same    $r  ($spec)"; continue ;; esac
     seen="$seen$spec|"
     echo "Reply with the single word OK." >"$d/$r.prompt.md"
+    # The call looks up its setting here first: the one checked above, not a roles.conf above the temp folder.
+    printf '%s = %s\n' "$r" "$spec" >>"$d/roles.conf"
   done
   NORULES=1
   AITF_SEARCH=0

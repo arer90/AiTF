@@ -15,6 +15,10 @@ case "$*" in # a status command is the whole command line; a prompt passed as an
   "auth status" | "login status" | models | list)
     case " ${STUB_LOGOUT:-} " in *" $name "*) exit 1 ;; esac
     exit 0 ;;
+  "run --help") # ollama's flags; --hidethinking came in Ollama 0.9.0
+    echo "      --nowordwrap               Don't wrap words to the next line automatically"
+    [ -n "${STUB_OLD_OLLAMA:-}" ] || echo "      --hidethinking             Hide thinking output (if provided)"
+    exit 0 ;;
 esac
 for a in "$@"; do
   [ "$prev" = "-o" ] && out=$a
@@ -97,6 +101,7 @@ ok "codex: prompt comes from stdin" arg MARK-coder -
 ok "agy: --model gemini-4-neon-high" arg MARK-researcher gemini-4-neon-high
 ok "agy: --sandbox" arg MARK-researcher --sandbox
 ok "claude: no MCP servers" arg MARK-leader --strict-mcp-config
+ok "claude: only the user's settings are read, so a project's .claude hooks and env do not apply" sh -c 'grep -xF -A1 -- --setting-sources "$1" | tail -n 1 | grep -qxF user' _ "$CALLS/MARK-leader.args"
 ok "claude: file tools and web tools are offered" arg MARK-leader 'Read,Grep,Glob,WebSearch,WebFetch'
 ok "claude: only the web tools are pre-approved, so file reads stay in the project directory" arg MARK-leader 'WebSearch,WebFetch'
 ok "codex: the user's config.toml and the MCP servers in it are not loaded" arg MARK-coder --ignore-user-config
@@ -162,10 +167,20 @@ ok "include: directive line is removed" no has "$CALLS/MARK-inc.prompt" "@includ
 ok "provider name works as a role" has "$R/agy.answer.md" "answer from agy"
 ok "provider-name role uses the CLI model" no arg MARK-inc --model
 ok "ollama: model with a colon" arg MARK-local deepseek-r1:14b
+ok "ollama: no word-wrap codes in the answer" arg MARK-local --nowordwrap
+ok "ollama: thinking text is left out of the answer" arg MARK-local --hidethinking
 ok "gdr: default agent" arg MARK-dr deep-research-preview-04-2026
 printf 'MARK-ask\n' >"$R/q.md"
 "$SH" ask coder "$R/q.md" "$R/q.out.md"
 ok "ask: single call by role" has "$R/q.out.md" "answer from codex for MARK-ask"
+R=runs/r4old
+mkdir -p "$R"
+printf 'old = ollama llama3.2:1b\n' >"$R/roles.conf"
+prompts "$R" old
+STUB_OLD_OLLAMA=1 "$SH" run "$R" >/dev/null
+ok "ollama: an ollama older than 0.9.0, without --hidethinking, still answers" has "$R/old.answer.md" "answer from ollama for MARK-old"
+ok "ollama: --hidethinking is not passed to an ollama that does not have it" no arg MARK-old --hidethinking
+ok "ollama: --nowordwrap is passed to it" arg MARK-old --nowordwrap
 
 # 5. failures are reported, never hidden
 R=runs/r5
@@ -320,16 +335,30 @@ ok "ping: web search is off" no arg nomark --search
 "$SH" set twin codex - low >/dev/null
 "$SH" set deep gdr >/dev/null
 "$SH" set bad ollama >/dev/null
+"$SH" set cloudy ollama deepseek-v4-pro:cloud >/dev/null
+"$SH" set cloudy2 ollama gpt-oss:120b-cloud >/dev/null
 out=$("$SH" ping 2>&1)
 rc=$?
 ok "ping: every role by default" row "$out" '^ok +leader'
 ok "ping: the same setting is called once" row "$out" '^same +twin'
 ok "ping: the paid gdr is never called" row "$out" '^skipped +deep'
+ok "ping: an ollama model tagged cloud is paid and never called" row "$out" '^skipped +cloudy '
+ok "ping: the -cloud form of the tag too" row "$out" '^skipped +cloudy2 '
 ok "ping: a failure is reported" row "$out" '^FAILED +bad'
 ok "ping: the reason is shown" row "$out" 'ollama needs a model'
 ok "ping: names no log file, because it keeps none" no row "$out" 'log:'
 ok "ping: exits non-zero on a failure" [ $rc -ne 0 ]
 ok "ping: leaves no files behind" [ -z "$(ls "$T/empty")" ]
+out=$("$SH" roles)
+ok "roles: an ollama model tagged cloud is listed as paid" row "$out" '^paid:.* cloudy( |$)'
+ok "roles: the -cloud form too" row "$out" '^paid:.* cloudy2( |$)'
+ok "roles: gdr is listed as paid" row "$out" '^paid:.* deep( |$)'
+ok "roles: an ollama model without a cloud tag is not" no row "$out" '^paid:.* bad( |$)'
+mkdir -p "$T/ptmp"
+printf 'coder = gdr\n' >"$T/ptmp/roles.conf"
+out=$(TMPDIR="$T/ptmp" "$SH" ping coder 2>&1)
+ok "ping: a roles.conf above its temp folder does not change the setting it calls" row "$out" '^ok +coder +\(codex'
+ok "ping: so the paid gdr is not called that way" no arg nomark deep-research-preview-04-2026
 
 # 12. a rule topic without a file stops the call
 R="$T/empty/r12"
@@ -764,6 +793,11 @@ EOF
   ok "render: an icon on a circle is refused" row "$out" '^FAILED +figure 1 +line 4: unknown option "icon" for a circle'
   ok "render: a card has a glyph or an icon, not both" row "$out" '^FAILED +figure 1 +line 5: a card has a glyph or an icon, not both'
 fi
+
+# 23. the host's instructions: a paid provider stops the plan for a yes; ollama model names keep their colons
+ok "SKILL.md: a plan that uses gdr or an ollama model tagged cloud stops for a yes" has "$REPO/skills/aitf/SKILL.md" 'a paid provider (`gdr`, or an `ollama` model tagged `cloud`)'
+ok "SKILL.md: in a run argument, everything after ollama: is the model" has "$REPO/skills/aitf/SKILL.md" 'For `ollama`, everything after `ollama:` is the model'
+ok "SKILL.md and the commands: no \$ before a digit, which Claude Code replaces with a word of the command's arguments" no grep -qE '\$[0-9]' "$REPO/skills/aitf/SKILL.md" "$REPO"/commands/*.md
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
