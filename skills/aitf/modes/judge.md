@@ -28,7 +28,7 @@ OUTPUT: 1) position in at most three lines 2) reasons, one per line: claim | evi
 Run `aitf.sh pack <run-dir>/r1-opinion`. Each panelist then gets `@include ../r1-opinion/pack/for-<role>.md` and must give, for each Answer:
 
 1. its strongest and its weakest point;
-2. a verdict mark on each key claim (`[+ AFFIRM]`, `[- REJECT]` or `[? HOLD]`, as core E.2 defines them) with evidence, opening the cited source when it can;
+2. a verdict mark on each key claim (APPROVE, REJECT or HOLD, as core E.2 defines them) with evidence, opening the cited source when it can;
 3. a score of 1-5 per criterion;
 
 and then its own final position: kept or changed, and the evidence that caused the change.
@@ -38,7 +38,7 @@ and then its own final position: kept or changed, and the evidence that caused t
 Write your own round-2 evaluation before you read the others, and open `pack/labels.tsv` only when you start the verdict.
 
 - **Ruling**: the answer, the confidence, and what it rests on.
-- **Claims**: claim | held by | verdict | evidence. Settle each disputed claim that matters by opening a primary source or running the computation yourself, not by counting votes. What you could not check stays `[? HOLD]`. Order the rows by mark: AFFIRM, then REJECT, then HOLD.
+- **Claims**: claim | held by | verdict | evidence. Settle each disputed claim that matters by opening a primary source or running the computation yourself, not by counting votes. What you could not check stays HOLD. Order the rows by mark: APPROVE, then REJECT, then HOLD.
 - **Positions**: who kept and who changed, and why. Keep dissent with its reasoning.
 - **Scores**: per AI, the mean of the scores the *other* AIs gave it for each criterion, and how many of its critiques your checks confirmed or refuted.
 - **Open questions**, and what would settle them.
@@ -47,4 +47,4 @@ One extra round at most, and only when a dispute decides the ruling: put one tar
 
 **If the leader is a peer**: run `aitf.sh pack <run-dir>/r2-exchange Evaluation`, then send `r3-verdict/leader.prompt.md` with `@include ../r1-opinion/pack/all.md` and `@include ../r2-exchange/pack/all.md`. Ask for the sections above, using labels only, and say that a label names the same AI in both packs: Evaluation A was written by the author of Answer A. Save the answer as `verdict.md` and append both `labels.tsv` tables so the names are known.
 
-Tell the user the ruling in at most five lines, then the claims by mark (AFFIRM, REJECT, HOLD), the dissent, the score table and the path of `verdict.md`. A follow-up question to one AI goes through `aitf.sh ask`.
+Tell the user the ruling in at most five lines, then the claims by mark (APPROVE, REJECT, HOLD), the dissent, the score table and the path of `verdict.md`. A follow-up question to one AI goes through `aitf.sh ask`.

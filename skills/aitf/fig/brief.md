@@ -1,4 +1,4 @@
-FIGURES: at most 2, only where a figure explains a structure or a process better than the text. Write each as a code block marked aitf-fig, with a one-line caption under the block. A figure shows only what the text states, and a glyph (a small chart) shows no values unless the text has them. Write a verdict mark as its word, [+ AFFIRM], [- REJECT] or [? HOLD], on a green, red or orange part: emoji cannot be drawn.
+FIGURES: at most 2, only where a figure explains a structure or a process better than the text. Write each as a code block marked aitf-fig, with a one-line caption under the block. A figure shows only what the text states, and a glyph (a small chart) shows no values unless the text has them. Write a verdict mark as its word, APPROVE, REJECT or HOLD, on a green, red or blue part: emoji cannot be drawn.
 - First line: `width 89` for one column or `width 183` for the page width (mm).
 - One panel or more: `panel A "Title"`, then its legend line (optional) and its grid. Place two or more panels first:
   panels

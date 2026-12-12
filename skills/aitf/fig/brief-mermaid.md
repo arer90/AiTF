@@ -1,1 +1,1 @@
-FIGURES: at most 2 Mermaid figures, each in a code block marked mermaid with a one-line caption under it, only where a figure is clearer than the text. Put every label in double quotes. A figure shows only what the text states. A verdict mark in a figure keeps its color dot and its word.
+FIGURES: at most 2 Mermaid figures, each in a code block marked mermaid with a one-line caption under it, only where a figure is clearer than the text. Put every label in double quotes. A figure shows only what the text states. A verdict mark in a figure is its word: APPROVE, REJECT or HOLD.

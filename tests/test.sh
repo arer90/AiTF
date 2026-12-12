@@ -449,18 +449,18 @@ ok "rules: the shipped rule files hold no Korean text" no env LC_ALL=C grep -q -
 ok "rules: core keeps A.0 to A.10, B-0 1 to 4 and E.1 to E.7" [ "$(numbered core)" -eq 22 ]
 ok "rules: the topic files keep their rule numbers" [ "$(numbered plan) $(numbered design) $(numbered coding) $(numbered research) $(numbered present)" = "11 10 12 13 9" ]
 
-# 19. verdict marks, color dots and evidence tags: one fixed English spelling, and the older words are gone
+# 19. verdict marks and evidence tags: one fixed English spelling, color only in the host's report, and the older marks are gone
 MODES="$REPO/skills/aitf/modes"
 green=$(printf '\360\237\237\242') red=$(printf '\360\237\224\264') yellow=$(printf '\360\237\237\241')
-ok "marks: a green dot stands before AFFIRM" has "$RULES/core.md" "$green \`[+ AFFIRM]\`"
-ok "marks: a red dot stands before REJECT" has "$RULES/core.md" "$red \`[- REJECT]\`"
-ok "marks: a yellow dot stands before HOLD" has "$RULES/core.md" "$yellow \`[? HOLD]\`"
+ok "marks: core names the three marks as words: APPROVE, REJECT and HOLD" has "$RULES/core.md" "Mark each judged claim APPROVE (the evidence supports it), REJECT (the evidence contradicts it) or HOLD (no verdict)"
+ok "marks: the host's report draws APPROVE green, REJECT red and HOLD royal blue (so HOLD and REJECT differ), and the word alone elsewhere" sh -c 'f=$1; shift; for s; do grep -qF -- "$s" "$f" || exit 1; done' _ "$REPO/skills/aitf/SKILL.md" '$\color{green}{\textsf{APPROVE}}$' '$\color{red}{\textsf{REJECT}}$' '$\color{royalblue}{\textsf{HOLD}}$' '$\color{green}{\textsf{SUCCESS}}$' '$\color{red}{\textsf{FAIL}}$' 'In the Claude desktop app or on claude.ai' 'elsewhere, write the word alone'
+ok "marks: no color dot and no bracketed mark is left in the rules, the modes, the figure briefs or SKILL.md" no grep -rqE -- "$green|$red|$yellow|AFFIRM|\[- REJECT]|\[\? HOLD]|color dot" "$RULES" "$MODES" "$REPO/skills/aitf/fig/brief.md" "$REPO/skills/aitf/fig/brief-mermaid.md" "$REPO/skills/aitf/SKILL.md"
 for m in '[MEASURED]' '[INFERRED]' '[SPECULATED]' 'fixed: <what changed>' 'Decision needed:' 'no evidence' 'cannot check' 'disputed'; do
   ok "marks: core has $m" has "$RULES/core.md" "$m"
 done
 ok "marks: the marks stay in English in every language, with a legend" has "$RULES/core.md" "add a one-line legend in that language"
 ok "marks: no praise and no unsupported intensifiers (A.10)" has "$RULES/core.md" "10. No praise, flattery or unsupported intensifiers"
-ok "marks: the modes ask for the marks" [ "$(grep -lF -- '[+ AFFIRM]' "$MODES"/judge.md "$MODES"/research.md | wc -l | tr -d ' ')" -eq 2 ]
+ok "marks: the modes ask for the marks" [ "$(grep -lF -- 'APPROVE, REJECT or HOLD' "$MODES"/judge.md "$MODES"/research.md | wc -l | tr -d ' ')" -eq 2 ]
 ok "marks: the older words are gone from the rules and the modes" no grep -rqE 'supported, wrong|supported / wrong|Check needed:|\[measured\]|contradiction fixed|stays "?unresolved' "$RULES" "$MODES"
 
 # 20. fig: a run as a Mermaid flowchart, drawn from what each round directory holds (calls.tsv and the answers)
@@ -519,7 +519,7 @@ FB="$REPO/skills/aitf/fig"
 ok "figbrief: without Python and matplotlib, the Mermaid line" [ "$(AITF_PYTHON=/nonexistent "$SH" figbrief 2>/dev/null)" = "$(cat "$FB/brief-mermaid.md")" ]
 ok "figbrief: one card per part, with its facts" has "$FB/brief.md" "One card per part"
 ok "figbrief: a figure shows only what the text states" has "$FB/brief.md" "A figure shows only what the text states"
-ok "figbrief: a verdict mark keeps its word" has "$FB/brief.md" "verdict mark"
+ok "figbrief: a verdict mark is its word, on a green, red or blue part, and a word in a Mermaid figure too" sh -c 'grep -qF "$2" "$1/brief.md" && grep -qF "$3" "$1/brief-mermaid.md"' _ "$FB" 'Write a verdict mark as its word, APPROVE, REJECT or HOLD, on a green, red or blue part' 'A verdict mark in a figure is its word: APPROVE, REJECT or HOLD.'
 ok "figbrief: each step card gets an icon (an English noun from the step itself, two words joined with -), on its own line and not as a card option" sh -c 'grep -qF "Give each step card an icon" "$1" && grep -qF "plain English noun" "$1" && grep -qF "icon=microphone" "$1" && grep -qF "icon=intent" "$1" && grep -qF "icon=reply" "$1" && grep -qF "icon=heart-monitor" "$1" && ! grep -q "Options:.*icon=" "$1"' _ "$FB/brief.md"
 ok "figbrief: the steps of a process go in one row" has "$FB/brief.md" "Steps of a process go in one row"
 ok "figbrief: one arrow per line, the characters of an id, the words an id cannot be, and how to write a dollar sign" sh -c 'grep -qF "Arrows, one per line" "$1" && grep -qF "letters, digits and _ only" "$1" && grep -qF "not end, panel, legend or width" "$1" && grep -qF -- "$2" "$1"' _ "$FB/brief.md" 'write a dollar sign as \$'
@@ -685,7 +685,7 @@ EOF
   rc=$?
   ok "render: panels, every glyph and an arrow between panels" [ $rc -eq 0 ]
   ok "render: the figure is as wide as asked" row "$out" '^ok +figure 1 +183 x [0-9]+ mm '
-  printf '```aitf-fig\ngrid\n  a\nend\na: box green "\xf0\x9f\x9f\xa2 AFFIRM"\n```\n' >docs/g.md
+  printf '```aitf-fig\ngrid\n  a\nend\na: box green "\xf0\x9f\x9f\xa2 APPROVE"\n```\n' >docs/g.md
   ok "render: an emoji is refused, because the fonts have none" row "$("$SH" render docs/g.md)" '^FAILED +figure 1 +line 4: .* cannot be drawn'
   py() { "$FIGPY" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import aitf_fig as f
 '"$1" "$FB"; }
