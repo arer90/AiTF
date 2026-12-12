@@ -8,4 +8,4 @@
 6. Show apart what is agreed, what is disputed and how it was ruled, and what could not be checked. Do not delete minority opinions.
 7. Do not hide uncertainty. Do not use words that overstate (revolutionary, perfect, certainly).
 8. For slides: font size 24pt or more, contrast WCAG AA, no reliance on color alone, the source at the bottom of each slide. Plan the talk time as the number of slides × 1 to 2 minutes.
-9. Put the list of sources at the end. Include the per-AI table (role, model, status, score) only when the material you received contains it.
+9. Put the list of sources at the end. Include the per-AI table (status, role, model, score) only when the material you received contains it.

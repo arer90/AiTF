@@ -152,7 +152,7 @@ enc -> out : blue "z"
 
 ### 답에 쓰는 표시
 
-모든 답은 같은 표시를 쓰고, 표시는 답의 언어와 상관없이 영어로 적습니다. 영어가 아닌 답에는 그 언어로 된 한 줄 범례가 붙습니다. 표시는 낱말이라 색이 없어도 읽힙니다. Claude 데스크톱 앱과 claude.ai에서는 호스트가 사용자에게 하는 보고에서 낱말에 색을 입히고(APPROVE 초록, REJECT 빨강, HOLD 파랑), 그 밖의 곳에서는 낱말만 씁니다. `core.md`는 칭찬, 아부, 답 안의 근거가 받쳐 주지 않는 강조어도 쓰지 않게 합니다(A.10).
+모든 답은 같은 표시를 쓰고, 표시는 답의 언어와 상관없이 영어로 적습니다. 영어가 아닌 답에는 그 언어로 된 한 줄 범례가 붙습니다. 표시는 낱말이라 색이 없어도 읽힙니다. 호스트는 사용자에게 하는 보고에서 판정 표시와 각 AI의 상태를 줄이나 표 행의 맨 앞에 대괄호로 쓰고, 그런 줄이 여럿이면 표로 묶어 터미널에서처럼 뒤의 글이 나란히 맞게 합니다: `[APPROVE]`, `[REJECT]`, `[HOLD]`, `[SUCCESS]`, `[FAIL]`. Claude 데스크톱 앱과 claude.ai에서는 고정폭 글꼴로 쓰고 색을 입히며(APPROVE와 SUCCESS 초록, REJECT와 FAIL 빨강, HOLD 파랑), 그 밖의 곳에서는 대괄호를 두른 낱말을 인라인 코드로 씁니다. `core.md`는 칭찬, 아부, 답 안의 근거가 받쳐 주지 않는 강조어도 쓰지 않게 합니다(A.10).
 
 | 표시 | 한국어 | 日本語 | 简体中文 | 뜻 |
 |---|---|---|---|---|
@@ -293,7 +293,7 @@ aitf.sh render <문서>             문서의 aitf-fig 블록을 PDF, SVG, PNG�
 bash tests/test.sh
 ```
 
-가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(293개 항목, AI를 호출하지 않음. matplotlib이 필요한 41개 항목은 Python 3에 matplotlib이 있을 때만 실행되며, GitHub Actions 워크플로는 matplotlib을 설치하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
+가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(316개 항목, AI를 호출하지 않음. matplotlib이 필요한 41개 항목은 Python 3에 matplotlib이 있을 때만 실행되며, GitHub Actions 워크플로는 matplotlib을 설치하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
 
 실제 CLI로 확인한 것 (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, 0.2.2 줄부터는 1.5.29):
 

@@ -152,7 +152,7 @@ Rules are instructions delivered in the prompt, so a model can break them. Anyth
 
 ### Marks in the answers
 
-Every answer uses the same marks, written in English whatever the language of the answer. An answer in another language adds a one-line legend in that language. A mark is a word, so it reads without color; in the Claude desktop app and on claude.ai the host draws it in color in its report to you (APPROVE green, REJECT red, HOLD blue), and elsewhere it writes the word alone. `core.md` also rules out praise, flattery and any intensifier that the evidence in the answer does not support (A.10).
+Every answer uses the same marks, written in English whatever the language of the answer. An answer in another language adds a one-line legend in that language. A mark is a word, so it reads without color. In its report to you the host puts each mark, and each AI's status, in brackets at the start of a line or table row, and several such lines in a table, so the text after them lines up as in a terminal: `[APPROVE]`, `[REJECT]`, `[HOLD]`, `[SUCCESS]`, `[FAIL]`. In the Claude desktop app and on claude.ai it draws them in a fixed-width font and in color (APPROVE and SUCCESS green, REJECT and FAIL red, HOLD blue); elsewhere it writes the bracketed word as inline code. `core.md` also rules out praise, flattery and any intensifier that the evidence in the answer does not support (A.10).
 
 | Mark | 한국어 | 日本語 | 简体中文 | Meaning |
 |---|---|---|---|---|
@@ -293,7 +293,7 @@ Project settings: a `claude` peer reads only your user settings (`--setting-sour
 bash tests/test.sh
 ```
 
-It checks `aitf.sh` and `install.sh` with stub CLIs (293 checks, no AI is called; the 41 that need matplotlib run only where Python 3 has it, and the GitHub Actions workflow does not install it). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
+It checks `aitf.sh` and `install.sh` with stub CLIs (316 checks, no AI is called; the 41 that need matplotlib run only where Python 3 has it, and the GitHub Actions workflow does not install it). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
 
 Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, and 1.5.29 from the 0.2.2 row on):
 

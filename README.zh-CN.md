@@ -152,7 +152,7 @@ enc -> out : blue "z"
 
 ### 回答中使用的标记
 
-所有回答都使用同一套标记，无论回答用哪种语言，标记都用英文书写。非英文的回答会附上一行该语言的图例。标记是词，没有颜色也能读懂。在 Claude 桌面应用和 claude.ai 中，宿主在给用户的报告里为词上色（APPROVE 绿色、REJECT 红色、HOLD 蓝色），在其他地方只写词本身。`core.md` 还规定：不使用称赞、奉承，以及回答中的证据不支持的强调词（A.10）。
+所有回答都使用同一套标记，无论回答用哪种语言，标记都用英文书写。非英文的回答会附上一行该语言的图例。标记是词，没有颜色也能读懂。宿主在给用户的报告里，把每个标记，以及每个 AI 的状态，用方括号写在行首或表格行的开头，有多行时放进表格，让后面的文字像在终端里一样对齐：`[APPROVE]`、`[REJECT]`、`[HOLD]`、`[SUCCESS]`、`[FAIL]`。在 Claude 桌面应用和 claude.ai 中用等宽字体书写并上色（APPROVE 和 SUCCESS 绿色、REJECT 和 FAIL 红色、HOLD 蓝色），在其他地方把带方括号的词写成行内代码。`core.md` 还规定：不使用称赞、奉承，以及回答中的证据不支持的强调词（A.10）。
 
 | 标记 | 한국어 | 日本語 | 简体中文 | 含义 |
 |---|---|---|---|---|
@@ -293,7 +293,7 @@ aitf.sh render <文档>             把文档中的 aitf-fig 代码块画成 PDF
 bash tests/test.sh
 ```
 
-用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（293 项，不调用 AI；其中需要 matplotlib 的 41 项只在 Python 3 装有 matplotlib 时运行，GitHub Actions 工作流不安装 matplotlib）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
+用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（316 项，不调用 AI；其中需要 matplotlib 的 41 项只在 Python 3 装有 matplotlib 时运行，GitHub Actions 工作流不安装 matplotlib）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
 
 用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28，从 0.2.2 那一行起为 1.5.29）：
 

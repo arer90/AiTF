@@ -152,7 +152,7 @@ enc -> out : blue "z"
 
 ### 回答に使うマーク
 
-すべての回答で同じマークを使い、マークは回答の言語にかかわらず英語で書きます。英語以外の回答には、その言語の 1 行の凡例が付きます。マークは語なので、色がなくても読めます。Claude デスクトップアプリと claude.ai では、ホストがユーザーへの報告で語に色を付け(APPROVE は緑、REJECT は赤、HOLD は青)、それ以外の場所では語だけを書きます。`core.md` は、称賛、お世辞、回答中の根拠に支えられていない強調語も使わないよう定めています(A.10)。
+すべての回答で同じマークを使い、マークは回答の言語にかかわらず英語で書きます。英語以外の回答には、その言語の 1 行の凡例が付きます。マークは語なので、色がなくても読めます。ホストはユーザーへの報告で、マークと、AI ごとの状態を行または表の行の先頭に角括弧で書き、そうした行が複数あれば表にまとめて、ターミナルのように後ろのテキストの位置がそろうようにします:`[APPROVE]`、`[REJECT]`、`[HOLD]`、`[SUCCESS]`、`[FAIL]`。Claude デスクトップアプリと claude.ai では等幅フォントで書いて色を付け(APPROVE と SUCCESS は緑、REJECT と FAIL は赤、HOLD は青)、それ以外の場所では角括弧付きの語をインラインコードで書きます。`core.md` は、称賛、お世辞、回答中の根拠に支えられていない強調語も使わないよう定めています(A.10)。
 
 | マーク | 한국어 | 日本語 | 简体中文 | 意味 |
 |---|---|---|---|---|
@@ -293,7 +293,7 @@ aitf.sh render <文書>                 文書の aitf-fig ブロックを PDF�
 bash tests/test.sh
 ```
 
-スタブ CLI で `aitf.sh` と `install.sh` を検査します(293 項目、AI は呼び出しません。matplotlib が必要な 41 項目は Python 3 に matplotlib があるときだけ実行され、GitHub Actions のワークフローは matplotlib をインストールしません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
+スタブ CLI で `aitf.sh` と `install.sh` を検査します(316 項目、AI は呼び出しません。matplotlib が必要な 41 項目は Python 3 に matplotlib があるときだけ実行され、GitHub Actions のワークフローは matplotlib をインストールしません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
 
 実際の CLI で確認したこと (2026-12-11、macOS 27.2.1、bash 3.2.57、Claude Code 2.1.341、Codex CLI 0.175.0、Antigravity CLI 1.5.28、0.2.2 の行以降は 1.5.29):
 
