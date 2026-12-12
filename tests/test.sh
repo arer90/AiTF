@@ -550,7 +550,7 @@ ok "rules: A.11 asks for a terse voice in answers to the host or another AI, not
 ok "rules: A.11 leaves A.1 and A.10 in force" has "$RULES/core.md" "A.1 and A.10 still hold."
 ok "rules: A.11 keeps full sentences where a fragment could mislead or is kept" has "$RULES/core.md" "Full sentences for questions, warnings, irreversible steps, step order and text kept as a document, comment or commit."
 ok "rules: coding shows a change as its changed lines with context" has "$RULES/coding.md" "changed lines with 1-2 lines of context"
-ok "rules: core.md grows by at most 450 bytes over its size before A.11 (7,686)" [ "$(wc -c <"$RULES/core.md")" -le 8136 ]
+ok "rules: core.md stays within 8,747 bytes (7,686 before A.11, +450 for A.11, +611 for the edits ported from the installed copy)" [ "$(wc -c <"$RULES/core.md")" -le 8747 ]
 ok "rules: coding.md grows by at most 150 bytes (1,592 before)" [ "$(wc -c <"$RULES/coding.md")" -le 1742 ]
 ok "rules: the topic files keep their rule numbers" [ "$(numbered plan) $(numbered design) $(numbered coding) $(numbered research) $(numbered present)" = "11 10 12 13 9" ]
 
