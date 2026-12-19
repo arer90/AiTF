@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install.sh - put the aitf skill into every AI CLI found on this machine, then show what is connected.
 #   Claude Code   ~/.claude/skills/aitf and ~/.claude/commands/  (/hyper_research; /aitf judge, task and change through the skill)
-#   Codex         ~/.codex/skills/aitf
+#   Codex         ~/.codex/skills/aitf, unless the aitf plugin is installed there: the skill would then show up twice
 #   Antigravity   agy plugin install <this folder>
 # ./install.sh --update gets the latest version first (git pull) and installs it.
 # Run it again after an update. It removes only files that older versions of AiTF installed and this one no
@@ -49,10 +49,15 @@ if command -v claude >/dev/null 2>&1; then
 fi
 if command -v codex >/dev/null 2>&1; then
   d=${CODEX_HOME:-$HOME/.codex}
-  mkdir -p "$d/skills/aitf" &&
-    cp -R "$here/skills/aitf/." "$d/skills/aitf/" &&
-    echo "installed  Codex         skill in $d" && n=$((n + 1))
-  retire "" "$d/skills/aitf"
+  if [ -d "$d/plugins/cache/aitf/aitf" ]; then # where Codex CLI 0.175.0 keeps the plugin added with "codex plugin add aitf@aitf"
+    echo "skipped    Codex         the aitf plugin is installed in $d: no copy of the skill is made, it would show up twice"
+    n=$((n + 1))
+  else
+    mkdir -p "$d/skills/aitf" &&
+      cp -R "$here/skills/aitf/." "$d/skills/aitf/" &&
+      echo "installed  Codex         skill in $d" && n=$((n + 1))
+    retire "" "$d/skills/aitf"
+  fi
 fi
 if command -v agy >/dev/null 2>&1; then
   if agy plugin install "$here" >/dev/null 2>&1; then
@@ -69,4 +74,4 @@ echo
 echo
 "$sh" roles
 echo
-echo "Next: open one of the AIs and run the setup. Claude Code: /aitf change   Codex, Antigravity: \"aitf change\""
+echo "Next: open one of the AIs and run the setup. Claude Code: /aitf change   Codex: \$aitf change   Antigravity: /aitf change   (or say \"aitf change\" in words)"

@@ -1,6 +1,6 @@
-# 앱 전용 문장: Gemini Deep Research (app-gemini)
+# App-only sentences: Gemini Deep Research (app-gemini)
 
-이 파일을 쓰면 이 앱만 다른 질문을 받아 다른 앱과 답을 바로 비교할 수 없게 된다. 쓸 때는 판정문에 그 사실을 적는다.
-고치려면 같은 이름의 파일을 ~/.config/aitf/rules/ 또는 ./.aitf/rules/ 에 둔다.
+Using this file gives this app a different question from the other apps, so their answers can no longer be compared directly. When you use it, say so in the verdict.
+To change it, put a file with the same name in ~/.config/aitf/rules/ or ./.aitf/rules/.
 
-독립된 반대 연구, 적용이 실패한 집단, 철회·정정, 다른 설명과 대체 방법을 검색하라. 반증이 성립하려면 어떤 조건이 같아야 하는지 확인하고, 해당 반증이 적용되지 않는 범위도 제시하라.
+Search for independent contrary studies, groups where the method failed, retractions and corrections, other explanations and alternative methods. Check which conditions must be the same for the counter-evidence to hold, and give the range where it does not apply.

@@ -1,6 +1,6 @@
-# 앱 전용 문장: Claude Research (app-claude)
+# App-only sentences: Claude Research (app-claude)
 
-이 파일을 쓰면 이 앱만 다른 질문을 받아 다른 앱과 답을 바로 비교할 수 없게 된다. 쓸 때는 판정문에 그 사실을 적는다.
-고치려면 같은 이름의 파일을 ~/.config/aitf/rules/ 또는 ./.aitf/rules/ 에 둔다.
+Using this file gives this app a different question from the other apps, so their answers can no longer be compared directly. When you use it, say so in the verdict.
+To change it, put a file with the same name in ~/.config/aitf/rules/ or ./.aitf/rules/.
 
-핵심 개념을 정의하고 가장 유사한 선행연구의 질문·설계·결론을 비교하라. 새 주장이 기존 연구와 실제로 달라지는 조건을 설명하라. 같은 용어의 다른 정의가 결론을 바꾸는 사례도 확인하라.
+Define the key concepts and compare the question, design and conclusion of the closest prior studies. Explain under which conditions the new claim really differs from earlier work. Check for cases where another definition of the same term changes the conclusion.

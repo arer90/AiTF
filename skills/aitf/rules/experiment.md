@@ -1,12 +1,12 @@
-# 실험·재현 (experiment)
+# Experiments and reproduction (experiment)
 
-1. 실행 전에 고정한다: 입력(버전·해시), 코드 커밋, 환경, 명령, seed, 반복 수, 시간·자원 예산, 종료 조건. 기존 결과는 덮어쓰지 않는다.
-2. 작은 입력으로 먼저 검사한다: 키 중복, 결측, 분할 경계, 시점 누출(그 시점에 쓸 수 없던 정보가 들어갔나).
-3. 비교는 공정하게: 단순 기준안, 강한 기존 방법, 제안 방법에 같은 정보량·튜닝 예산·평가 조건을 준다. 기여는 제거 실험(ablation)으로 나눈다.
-4. 유리한 seed나 실행만 고르지 않는다. 계획한 반복과 실제 완료한 반복을 함께 적고, 실패·무효 실행도 남긴다.
-5. 실패하면 기술 실패(코드·환경)와 가설 기각을 나눈다. 조건이 같으면 같은 실행을 다시 돌리지 않는다.
-6. 재현은 원래 결론을 보지 않고, 기존 평가 함수와 다른 계산으로 원시값에서 지표를 다시 낸다. 반올림 전에 비교한다.
-7. 허용 오차는 결과를 보기 전에 정한다. 혼합 오차라면 $|new - ref| \le atol + rtol \cdot |ref|$. 결측·무한대는 먼저 따로 센다. 결과를 본 뒤 허용 오차를 넓히지 않는다.
-8. 불일치하면 입력 → 전처리 → 분할 → 예측 → 집계 → 표 순서로 처음 갈라지는 곳을 찾고, 거기서 최소 수정 하나만 한 뒤 같은 기준으로 다시 검사한다.
-9. 재현 판정은 일치 / 부분 일치 / 불일치 / 검증 불가 중 하나. 자체 검산과 독립 재현을 구분해 쓴다. 독립 재현 전 수치는 후보로 둔다.
-10. 답 형식: 실행 ID → 목표와 실제값의 차이(효과크기·불확실성) → 실행한 명령과 출력 위치 → 판정 → 다음 검사와 전환 조건.
+1. Fix before the run: the inputs (version, hash), the code commit, the environment, the command, the seed, the number of repeats, the time and resource budget, and the stopping condition. Never overwrite an earlier result.
+2. Check on a small input first: duplicate keys, missing values, split boundaries, leakage over time (information that was not available at that point).
+3. Compare fairly: give a simple baseline, a strong existing method and the proposed method the same information, tuning budget and evaluation conditions. Split the contributions with ablations.
+4. Do not pick the favorable seeds or runs. Write the planned and the completed repeats together, and keep failed and invalid runs.
+5. When a run fails, keep a technical failure (code, environment) apart from a rejected hypothesis. Under the same conditions, do not run the same thing again.
+6. Reproduce without looking at the original conclusion: compute the metric again from the raw values, with a computation other than the existing evaluation function. Compare before rounding.
+7. Set the tolerance before seeing the result. For a mixed tolerance, $|new - ref| \le atol + rtol \cdot |ref|$. Count missing and infinite values apart first. Never widen the tolerance after seeing the result.
+8. On a mismatch, find where the results first diverge, in the order input → preprocessing → split → prediction → aggregation → table. Make one minimal fix there, then check again with the same criteria.
+9. A reproduction verdict is one of: match / partial match / mismatch / cannot verify. Write a self-check apart from an independent reproduction. A number not yet reproduced independently stays a candidate.
+10. Answer format: run ID → gap between target and actual value (effect size, uncertainty) → command run and where its output is → verdict → next check and its switching rule.
