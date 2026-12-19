@@ -9,22 +9,23 @@ AiTF(AI Task Force)は、複数の AI にロールを分担させて同時に作
 
 | コマンド (Claude Code) | 内容 |
 |---|---|
-| `/deep_research <テーマ>` | 深掘り調査:調査 → 相互評価 → リーダー判定 → プレゼンターのレポート。`/심층`、`/심층분석` も同じです |
-| `/deep_judge <対象>` | 手元の複数の AI と討議・判定:各自の意見 → 相互の評価・反論 → リーダー判定。対象は質問、主張、計画、設計、コード、文書 |
+| `/hyper_research <テーマ>` | 深掘り調査:調査 → 相互評価 → リーダー判定 → プレゼンターのレポート |
+| `/aitf judge <対象>` | 手元の複数の AI と討議・判定:各自の意見 → 相互の評価・反論 → リーダー判定。対象は質問、主張、計画、設計、コード、文書 |
 | `/aitf task <作業>` | ロールを分担して作る:計画 → 実装・調査 → レビュー → 要約 |
-| `/deep_setup` | 初期設定:接続済みの AI を確認 → ロールごとの AI・モデル・effort を選択 → 接続テスト。初回利用時は自動的に先に実行されます |
-| `/model_change [ロール=プロバイダー:モデル:effort ...]` | ロールごとの AI・モデル・effort だけを変更します。引数なしで使うと表を表示して尋ねます |
+| `/aitf change [変えるもの]` | 設定の変更:ロールの AI・モデル・effort、新しいロール(ローカルモデル、ウェブの Deep Research)、ロールのルールトピック、設定の削除。引数なしで使うと全体の設定:接続済みの AI を確認 → ロールごとの AI・モデル・effort → 接続テスト。初回利用時は自動的に先に実行されます |
 
-Codex と Antigravity では `aitf` スキルを名前で呼び出します。例:`aitf スキルで deep_judge: <対象>`、`aitf setup`、`aitf model_change leader=claude:sonnet`。
+Codex と Antigravity では `aitf` スキルを名前で呼び出します。例:`aitf judge <対象>`、`aitf change`、`aitf change leader=claude:sonnet`。
 
 ## ロール
 
 | ロール | デフォルトの AI | 内容 | 受け取るルール |
 |---|---|---|---|
 | `leader` リーダー | Claude Opus (`claude opus`) | 計画、独立レビュー、最終判定 | core + plan + design |
-| `coder` コーダー | Codex (`codex gpt-6.2-astra`) | 実装、計算、再現 | core + coding + design |
+| `coder` コーダー | Codex (`codex gpt-6.2-astra`) | 実装、計算、再現 | core + coding + design + experiment |
 | `researcher` リサーチャー | Gemini (`agy gemini-4-neon-high`) | 資料調査 | core + research |
 | `presenter` プレゼンター | Codex (`codex gpt-6.2-astra medium`) | 判定文からレポートを作成 | core + present |
+
+ロールの既定の AI がインストールされていない場合は、リストの次の AI が担当します。Codex(ChatGPT)だけならすべてのロールが Codex、Antigravity(Gemini)だけならすべてのロールが Gemini になり、Codex や Antigravity がない場合は Claude が代わります。AI が 1 つだけなら、相互評価は同じ AI 同士の検討になります。ローカルモデルだけを使うには、`aitf change` ですべてのロールを `ollama` のモデルにします。ローカルモデルはウェブ検索ができないため、その主張はモデルが知っていることと渡したファイルだけに基づきます。
 
 今使っている AI が**ホスト**です。ホストは、プロバイダーとモデルの両方が自分と同じロールだけを直接担当し、残りは `aitf.sh` で呼び出します。
 リーダーがホストでない場合、ホストは進行だけを担当し、判定はリーダーの呼び出しで受け取ります。
@@ -34,8 +35,8 @@ Codex と Antigravity では `aitf` スキルを名前で呼び出します。�
 
 ### ロールの変更
 
-- **今回だけ**:言葉で伝えるか(`コーダーは claude sonnet で`)、引数で渡します:`/deep_judge <対象> coder=claude:sonnet:high -agy`
-- **継続的に**:`/model_change coder=codex:gpt-6.2-astra:high` のように直接変更するか、`/deep_setup` で最初から選び直すか、ターミナルで変更するか(`aitf.sh set coder codex gpt-6.2-astra high`)、ファイルに変更する行だけを書きます:`~/.config/aitf/roles.conf`(すべてのプロジェクト)、`./.aitf/roles.conf`(このプロジェクト)。
+- **今回だけ**:言葉で伝えるか(`コーダーは claude sonnet で`)、引数で渡します:`/aitf judge <対象> coder=claude:sonnet:high -agy`
+- **継続的に**:`/aitf change coder=codex:gpt-6.2-astra:high` のように直接変更するか、`/aitf change` で最初から選び直すか、ターミナルで変更するか(`aitf.sh set coder codex gpt-6.2-astra high`)、ファイルに変更する行だけを書きます:`~/.config/aitf/roles.conf`(すべてのプロジェクト)、`./.aitf/roles.conf`(このプロジェクト)。
 
 ```text
 # <ロール> = <プロバイダー> [モデル] [effort]      "-" は CLI のデフォルト値
@@ -48,11 +49,11 @@ rules.skeptic = research                # そのロールが受け取るルー�
 
 確認:`skills/aitf/scripts/aitf.sh roles`。優先順位は 実行フォルダー > プロジェクト > ユーザー > デフォルト値 です。
 
-`/model_change` が変更するのは**ロールを担当する AI** です(判定するリーダーを含む)。今対話しているホスト自体のモデルは、そのアプリのモデル選択メニューで変更します。
+`/aitf change` が変更するのは**ロールを担当する AI** です(判定するリーダーを含む)。今対話しているホスト自体のモデルは、そのアプリのモデル選択メニューで変更します。
 
 ## 進行手順
 
-| 段階 | `/deep_research` | `/deep_judge` |
+| 段階 | `/hyper_research` | `/aitf judge` |
 |---|---|---|
 | 1 | リーダーが質問・範囲・基準日を固定し、サブ質問に分割 | 判定基準を 3〜5 個決める |
 | 2 | 調査・計算・リーダーの独立レビューを同時に、互いに見ずに | 各 AI が互いに見ずに意見を出す |
@@ -82,6 +83,8 @@ rules.skeptic = research                # そのロールが受け取るルー�
 | `plan.md` | 目標・非目標・完了条件、プレモーテム、元に戻せる決定、規模に応じた調整 |
 | `design.md` | 短い設計文書、代替案の比較、ADR、境界を先に、失敗の設計、UI・研究の設計 |
 | `coding.md` | 読んでから書く、検査を先に、小さな変更、パッケージの実在確認、テスト改ざんの禁止、仮説-検証デバッグ |
+| `experiment.md` | 実行条件の固定、リークの検査を先に、公平な比較とアブレーション、有利な seed だけを選ばない、結果の前に許容誤差を固定、最初に分かれる箇所を探す、再現の判定 |
+| `app-chatgpt.md`、`app-gemini.md`、`app-claude.md` | `web` ロール用のアプリ専用の文(任意)。トピックを自分で追加するまで送られず、すべてのアプリが同じ質問を受けます |
 | `research.md` | 質問の固定、一次情報源、クロスチェック、反証、統計の報告、検索記録 |
 | `present.md` | 判定文にない内容は禁止、結論を先に、タグ・出典を維持 |
 
@@ -134,7 +137,7 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 
 | どこで使うか | スキルとして (`install.sh` が行うこと) | プラグインとして |
 |---|---|---|
-| Claude Code (ターミナル、デスクトップアプリの Code タブ) | `~/.claude/skills/aitf`、`~/.claude/commands/` にコピー。`/deep_research` のように短い名前で実行 | ターミナルで `claude plugin install aitf --marketplace arer90/AiTF`。コマンド名は `/aitf:deep_research` の形式 |
+| Claude Code (ターミナル、デスクトップアプリの Code タブ) | `~/.claude/skills/aitf`、`~/.claude/commands/` にコピー。`/hyper_research` のように短い名前で実行 | ターミナルで `claude plugin install aitf --marketplace arer90/AiTF`。コマンド名は `/aitf:hyper_research` の形式 |
 | Codex CLI | `~/.codex/skills/aitf` にコピー | `codex plugin marketplace add arer90/AiTF` の後に `codex plugin add aitf@aitf` |
 | Antigravity CLI (`agy`) | プラグインとしてのみインストールされます | `agy plugin install <ダウンロードしたフォルダー>` |
 
@@ -145,7 +148,7 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 
 ### 2. 初期設定
 
-初めて `/deep_research` や `/deep_judge` を使うと、設定から始まります。単独で実行するには `/deep_setup`(Codex、Antigravity では `aitf setup`)を使います。
+初めて `/hyper_research` や `/aitf judge` を使うと、設定から始まります。単独で実行するには `/aitf change`(Codex、Antigravity では `aitf change`)を使います。
 
 1. **接続**:CLI のインストールとログイン状態を表で表示します(`aitf.sh detect`)。ログインしていないものは、表に示されたコマンド(`claude auth login`、`codex login`、`agy login`)を自分で実行します。AI がパスワードや認証コードを代わりに入力することはありません。
 2. **ロールとモデル**:リーダー、コーダー、リサーチャー、プレゼンターをどの AI のどのモデルと effort で担当させるかを 1 つずつ尋ねて保存します(`aitf.sh set`)。ロールを追加することもできます。
@@ -182,6 +185,7 @@ aitf.sh pack <フォルダー> [タイトル]  回答を A、B、C に匿名化�
 | `agy` | ログイン (Google) | `agy --print --sandbox`、ファイル書き込みとコマンド実行は拒否 |
 | `ollama` | ローカル | `ollama run <モデル>` |
 | `gdr` | 有料 API | Gemini Deep Research (`gemini-api`) |
+| `web` | 自分のサブスクリプション、ブラウザで | ChatGPT・Gemini・Claude のウェブサイトの Deep Research をユーザーが自分で実行: `web_gemini = web gemini <モデル>`。AiTF が手順と貼り付けるプロンプト(researcher と同じ内容)を示し、レポートを保存するとそのロールが完了します |
 
 `aitf.sh` が呼び出したピアが自分のコンピューターでできること:
 
@@ -207,26 +211,26 @@ bash tests/test.sh
 
 | テスト | 結果 |
 |---|---|
-| `/deep_judge`、Claude Opus セッションがリーダー | 意見 → 匿名評価 → 判定、138 秒。計算問題の判定(陽性的中率 26.9%)が検算と一致 |
-| `/deep_judge`、リーダーをピアとして呼び出し (セッションは Sonnet) | Opus の呼び出し 3 回(意見、評価、判定)、195 秒 |
-| `/deep_research`、相互評価を省略(`quick`) | 調査 → 判定 → レポート、216 秒 |
-| `/deep_research`、相互評価あり | 493 秒。途中で Codex が使用量の上限で失敗したため、ホストがそのロールを Claude ピアに引き継ぎ、その事実を報告 |
+| `/aitf judge`、Claude Opus セッションがリーダー | 意見 → 匿名評価 → 判定、138 秒。計算問題の判定(陽性的中率 26.9%)が検算と一致 |
+| `/aitf judge`、リーダーをピアとして呼び出し (セッションは Sonnet) | Opus の呼び出し 3 回(意見、評価、判定)、195 秒 |
+| `/hyper_research`、相互評価を省略(`quick`) | 調査 → 判定 → レポート、216 秒 |
+| `/hyper_research`、相互評価あり | 493 秒。途中で Codex が使用量の上限で失敗したため、ホストがそのロールを Claude ピアに引き継ぎ、その事実を報告 |
 | Codex がホスト | 第 1 ラウンドのみ:Claude、Gemini のピアが応答 |
 | Antigravity がホスト | 第 1 ラウンドのみ:Claude、Codex のピアが応答 |
 | 書き込みモード (`AITF_WRITE=coder`) | 一時的な git リポジトリで Codex が 1 行のバグを修正し、テストに合格 |
 | `install.sh`、`detect`、`ping` | 3 つの CLI にインストール、ログイン状態を表示、失敗した呼び出しの理由(Codex の上限)を表示 |
-| `/deep_setup`、`/model_change` | 新しい Claude Code セッションで接続表 → ロールの質問 → 保存 → 接続テストの順に進行。`/model_change` は指定したロールだけを保存。Antigravity では `aitf setup` が接続表とロール表を表示(保存はテストしていない) |
+| `/aitf change`、`/model_change`(現在は `/aitf change`) | 新しい Claude Code セッションで接続表 → ロールの質問 → 保存 → 接続テストの順に進行。`/model_change` は指定したロールだけを保存。Antigravity では `aitf change` が接続表とロール表を表示(保存はテストしていない) |
 | プラグインのインストール | Claude Code と Codex:この GitHub リポジトリからインストールし、スキルファイルがリポジトリと同じであることを確認した後に削除。Antigravity:`agy plugin install` でインストール |
 | ピアがアクセスできる範囲 (0.2.2) | 目印ファイルを置いたテスト用フォルダーで:Claude ピアはフォルダー内のファイルを読み取り、フォルダー外のファイル(一時フォルダーのパス、ホームフォルダー配下のパス、シンボリックリンク、ファイル検索)は拒否され、Web ページを開いた。Antigravity ピアはフォルダー内のファイルを読み取り、フォルダー外(同じパスとリンク)を読もうとした呼び出しは回答なしで終わり、ファイル作成の試み 4 件(ファイルツールとシェル、フォルダーの内と外)とシェルコマンドは拒否され、Web 検索は動作した。Codex ピアはフォルダー内のファイルとフォルダー外のファイル(一時フォルダー、ホームフォルダー)を読み取り、ファイル作成の試み(フォルダーの内と外)とシェルからのネットワーク要求は拒否され、Web 検索は動作し、MCP ツールは 1 つも列挙しなかった(`--ignore-user-config` だけの場合は、プラグインとアプリの MCP ツールが残っていた)。書き込みモードも再確認 |
 | Codex ピアが読める範囲 (0.2.3) | ホームフォルダー以下に置いたテスト用プロジェクトで:Codex ピアはプロジェクト内のファイルを読み、`git log` を実行した。プロジェクト外のファイル、そのファイルへのシンボリックリンク、ホームフォルダーの一覧、一時フォルダーのファイル、プロジェクト外の画像(画像表示ツール)は拒否された。ファイルの作成(シェルとパッチツール)とシェルからのネットワークリクエストも拒否され、ウェブ検索は動作した。Homebrew でインストールしたツールは同じ制限のもとでは実行できなかった(AI を呼び出さず、Codex のサンドボックスで確認)。書き込みモードでは Codex がファイルを修正し、プロジェクト外のファイルも読めた |
 
-表の最初の 7 行は 0.2.0 の初期ビルドで実行し、その後は再実行していません。以降の変更はオフラインテストと表のそれ以降の行で確認しています。0.2.1 ではそのうち `install.sh`、`detect`、`ping` だけを、0.2.2 では `ping` と 0.2.2 の行だけを、0.2.3 では Codex の `coder` ロールの `ping` と 0.2.3 の行だけを再実行しました。
+表の最初の 7 行は 0.2.0 の初期ビルドで実行し、その後は再実行していません。以降の変更はオフラインテストと表のそれ以降の行で確認しています。0.2.1 ではそのうち `install.sh`、`detect`、`ping` だけを、0.2.2 では `ping` と 0.2.2 の行だけを、0.2.3 では Codex の `coder` ロールの `ping` と 0.2.3 の行だけを再実行しました。0.3.0(新しいコマンド名、`web` ロール、ロールの代替順、新しいルール)では AI を呼び出さず、オフラインテストだけを実行しました。
 
 確認できていないこと:`ollama` と `gdr` の実際の呼び出し、ログアウト状態で `detect` が出す表示(どちらもスタブ CLI でのみ検査)、ChatGPT デスクトップアプリ、Linux と Windows での実際の AI 呼び出し、韓国語以外の言語での依頼、Antigravity に MCP サーバーを設定した場合に Antigravity ピアがそれを使えるかどうか(テストしたコンピューターには設定されたサーバーがなかった)、他の CLI バージョンでも上記の制限が同じかどうか、Linux と Windows で Codex ピアの読み取り制限が働くかどうか(macOS でのみ確認)。
 
 ## 制限と注意
 
-- ChatGPT アプリと Gemini アプリの Deep research 機能は CLI から呼び出せません。アプリで受け取ったレポートを `+file <パス>` で渡すか、有料 API(`gdr`)を使います。
+- ChatGPT・Gemini・Claude のウェブサイトの Deep Research は CLI から呼び出せません。`web` ロールとして自分で実行するか、受け取ったレポートを `+file <パス>` で渡すか、有料 API(`gdr`)を使います。AiTF はそれらのウェブサイトをブラウザで操作しません。
 - チャットの Web 画面をブラウザー自動化で操作して結果を取得する方式は使いません。公式 CLI だけを呼び出します。
 - ピアが読み取った内容と質問はそのピアのサービスに送信され、質問と回答は `.aitf/` にそのまま保存されます。`aitf.sh` はキー形式の文字列(API キー、秘密鍵)を含む質問を送信しませんが、それ以外の秘密情報や個人情報は見分けられません。機密性の高い資料があるフォルダーでは使わず、質問に個人情報や秘密の値を入れないでください。ピアごとにアクセスできる範囲は、スクリプトの項の表にあります。
 - Antigravity ピアは Web 検索はできますが、Web ページを開けません。ページを開くにはシェルコマンドを使っていましたが、コマンド実行を拒否するようにしたためです。原文を読む必要がある作業は Claude のロールに任せてください。

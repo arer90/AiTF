@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # install.sh - put the aitf skill into every AI CLI found on this machine, then show what is connected.
-#   Claude Code   ~/.claude/skills/aitf and ~/.claude/commands/  (/deep_research, /deep_judge, /deep_setup)
+#   Claude Code   ~/.claude/skills/aitf and ~/.claude/commands/  (/hyper_research; /aitf judge, task and change through the skill)
 #   Codex         ~/.codex/skills/aitf
 #   Antigravity   agy plugin install <this folder>
 # Run it again after an update. It removes nothing and does not touch your settings in ~/.config/aitf/.
@@ -37,4 +37,4 @@ echo
 echo
 "$sh" roles
 echo
-echo "Next: open one of the AIs and run the setup. Claude Code: /deep_setup   Codex, Antigravity: \"aitf setup\""
+echo "Next: open one of the AIs and run the setup. Claude Code: /aitf change   Codex, Antigravity: \"aitf change\""

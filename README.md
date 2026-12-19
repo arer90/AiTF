@@ -9,22 +9,23 @@ The core path is each vendor's official CLI, called through its **login (subscri
 
 | Command (Claude Code) | What it does |
 |---|---|
-| `/deep_research <topic>` | Deep research: research → cross-evaluation → leader verdict → presenter report. `/심층` and `/심층분석` do the same |
-| `/deep_judge <target>` | Discussion and verdict with the AIs you have: individual opinions → mutual evaluation and rebuttal → leader verdict. The target can be a question, claim, plan, design, code or document |
+| `/hyper_research <topic>` | Deep research: research → cross-evaluation → leader verdict → presenter report |
+| `/aitf judge <target>` | Discussion and verdict with the AIs you have: individual opinions → mutual evaluation and rebuttal → leader verdict. The target can be a question, claim, plan, design, code or document |
 | `/aitf task <task>` | Building with split roles: plan → implementation and research → review → summary |
-| `/deep_setup` | First setup: check which AIs are connected → choose the AI, model and effort for each role → connection test. On first use it runs automatically before anything else |
-| `/model_change [role=provider:model:effort ...]` | Changes only the AI, model and effort of each role. Without arguments it shows the table and asks |
+| `/aitf change [what to change]` | Changes any setting: the AI, model and effort of a role, new roles (local models, web deep research), the rule topics of a role, or takes a setting out. Without arguments it is the full setup: connected AIs → AI, model and effort per role → connection test. On first use it runs before anything else |
 
-In Codex and Antigravity, call the `aitf` skill by name. Examples: `use the aitf skill for deep_judge: <target>`, `aitf setup`, `aitf model_change leader=claude:sonnet`.
+In Codex and Antigravity, call the `aitf` skill by name. Examples: `aitf judge <target>`, `aitf change`, `aitf change leader=claude:sonnet`.
 
 ## Roles
 
 | Role | Default AI | What it does | Rules it receives |
 |---|---|---|---|
 | `leader` | Claude Opus (`claude opus`) | Plan, independent review, final verdict | core + plan + design |
-| `coder` | Codex (`codex gpt-6.2-astra`) | Implementation, calculation, reproduction | core + coding + design |
+| `coder` | Codex (`codex gpt-6.2-astra`) | Implementation, calculation, reproduction | core + coding + design + experiment |
 | `researcher` | Gemini (`agy gemini-4-neon-high`) | Source research | core + research |
 | `presenter` | Codex (`codex gpt-6.2-astra medium`) | Writes the report from the verdict | core + present |
+
+When the default AI of a role is not installed, the next one in its list plays it: with only Codex (ChatGPT) every role is Codex, with only Antigravity (Gemini) every role is Gemini, and Claude fills in for a missing Codex or Antigravity. With one AI only, the cross-evaluation checks that AI against itself. For local models only, `aitf change` sets every role to an `ollama` model; local models have no web search, so their claims rest on what they know and on the files you give.
 
 The AI you are using right now is the **host**. The host plays only the roles whose provider and model both match its own, and calls the others through `aitf.sh`.
 If the leader is not the host, the host only coordinates the run and gets the verdict from a call to the leader.
@@ -34,8 +35,8 @@ To make the session itself the leader, switch with `/model opus`, or set `leader
 
 ### Changing roles
 
-- **This run only**: say it in words (`use claude sonnet for coding`) or pass arguments: `/deep_judge <target> coder=claude:sonnet:high -agy`
-- **From now on**: change it directly, as in `/model_change coder=codex:gpt-6.2-astra:high`; choose everything again with `/deep_setup`; change it in a terminal (`aitf.sh set coder codex gpt-6.2-astra high`); or write only the lines to change in a file: `~/.config/aitf/roles.conf` (every project) or `./.aitf/roles.conf` (this project).
+- **This run only**: say it in words (`use claude sonnet for coding`) or pass arguments: `/aitf judge <target> coder=claude:sonnet:high -agy`
+- **From now on**: change it directly, as in `/aitf change coder=codex:gpt-6.2-astra:high`; choose everything again with `/aitf change`; change it in a terminal (`aitf.sh set coder codex gpt-6.2-astra high`); or write only the lines to change in a file: `~/.config/aitf/roles.conf` (every project) or `./.aitf/roles.conf` (this project).
 
 ```text
 # <role> = <provider> [model] [effort]      "-" keeps the CLI default
@@ -48,11 +49,11 @@ rules.skeptic = research                # rule topics for that role
 
 Check with `skills/aitf/scripts/aitf.sh roles`. Priority: run folder > project > user > defaults.
 
-`/model_change` changes **the AIs that play the roles** (including the leader that gives the verdict). The model of the host you are talking to is changed in that app's own model menu.
+`/aitf change` changes **the AIs that play the roles** (including the leader that gives the verdict). The model of the host you are talking to is changed in that app's own model menu.
 
 ## How a run goes
 
-| Step | `/deep_research` | `/deep_judge` |
+| Step | `/hyper_research` | `/aitf judge` |
 |---|---|---|
 | 1 | The leader fixes the question, scope and as-of date, and splits it into sub-questions | Sets 3 to 5 criteria for the verdict |
 | 2 | Research, calculation and the leader's independent review run at the same time, without seeing each other | Each AI gives its opinion without seeing the others |
@@ -82,6 +83,8 @@ Design rationale:
 | `plan.md` | Goals, non-goals and done criteria, pre-mortem, reversible decisions, right-sizing |
 | `design.md` | Short design docs, comparing alternatives, ADRs, boundaries first, designing for failure, UI and study design |
 | `coding.md` | Read before writing, checks first, small changes, verifying that packages exist, no tampering with tests, hypothesis-driven debugging |
+| `experiment.md` | Fixed run conditions, leakage checks first, fair comparisons and ablations, no picking favourable seeds, tolerances set before results, finding the first divergence, reproduction verdicts |
+| `app-chatgpt.md`, `app-gemini.md`, `app-claude.md` | Optional app-only sentences for `web` roles. Not sent unless you add the topic, so that every app answers the same question |
 | `research.md` | Fixing the question, primary sources, cross-checking, counter-evidence, reporting statistics, search log |
 | `present.md` | Nothing beyond the verdict, conclusion first, keeping tags and sources |
 
@@ -134,7 +137,7 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 
 | Where you use it | As a skill (what `install.sh` does) | As a plugin |
 |---|---|---|
-| Claude Code (terminal, the Code tab of the desktop app) | Copies to `~/.claude/skills/aitf` and `~/.claude/commands/`. Commands are short, like `/deep_research` | In a terminal: `claude plugin install aitf --marketplace arer90/AiTF`. Command names take the form `/aitf:deep_research` |
+| Claude Code (terminal, the Code tab of the desktop app) | Copies to `~/.claude/skills/aitf` and `~/.claude/commands/`. Commands are short, like `/hyper_research` | In a terminal: `claude plugin install aitf --marketplace arer90/AiTF`. Command names take the form `/aitf:hyper_research` |
 | Codex CLI | Copies to `~/.codex/skills/aitf` | `codex plugin marketplace add arer90/AiTF`, then `codex plugin add aitf@aitf` |
 | Antigravity CLI (`agy`) | Installed as a plugin only | `agy plugin install <downloaded folder>` |
 
@@ -145,7 +148,7 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 
 ### 2. First setup
 
-The first time you use `/deep_research` or `/deep_judge`, setup runs first. To run it on its own, use `/deep_setup` (in Codex and Antigravity, `aitf setup`).
+The first time you use `/hyper_research` or `/aitf judge`, setup runs first. To run it on its own, use `/aitf change` (in Codex and Antigravity, `aitf change`).
 
 1. **Connections**: a table shows which CLIs are installed and logged in (`aitf.sh detect`). Where you are not logged in, you run the command shown in the table yourself (`claude auth login`, `codex login`, `agy login`). The AI never enters a password or verification code for you.
 2. **Roles and models**: it asks, one role at a time, which AI, model and effort to use for leader, coder, researcher and presenter, and saves the answers (`aitf.sh set`). You can add more roles.
@@ -182,6 +185,7 @@ aitf.sh pack <dir> [title]            anonymize the answers as A, B, C and bundl
 | `agy` | Login (Google) | `agy --print --sandbox`, file writes and commands denied |
 | `ollama` | Local | `ollama run <model>` |
 | `gdr` | Paid API | Gemini Deep Research (`gemini-api`) |
+| `web` | Your subscription, in a browser | The deep research of the ChatGPT, Gemini or Claude website, run by you: `web_gemini = web gemini <model>`. AiTF prints the steps and the prompt to paste, the same one the researcher gets, and the role counts once you save the report |
 
 What a peer can do on your computer when `aitf.sh` calls it:
 
@@ -207,26 +211,26 @@ Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2
 
 | Test | Result |
 |---|---|
-| `/deep_judge`, the Claude Opus session is the leader | Opinions → anonymous evaluation → verdict, 138 s. The verdict on a calculation question (positive predictive value 26.9%) matched a separate recalculation |
-| `/deep_judge`, the leader called as a peer (the session runs Sonnet) | 3 Opus calls (opinion, evaluation, verdict), 195 s |
-| `/deep_research` without cross-evaluation (`quick`) | Research → verdict → report, 216 s |
-| `/deep_research` with cross-evaluation | 493 s. When Codex failed because of its usage limit partway through, the host handed that role to a Claude peer and reported it |
+| `/aitf judge`, the Claude Opus session is the leader | Opinions → anonymous evaluation → verdict, 138 s. The verdict on a calculation question (positive predictive value 26.9%) matched a separate recalculation |
+| `/aitf judge`, the leader called as a peer (the session runs Sonnet) | 3 Opus calls (opinion, evaluation, verdict), 195 s |
+| `/hyper_research` without cross-evaluation (`quick`) | Research → verdict → report, 216 s |
+| `/hyper_research` with cross-evaluation | 493 s. When Codex failed because of its usage limit partway through, the host handed that role to a Claude peer and reported it |
 | Codex as the host | Round 1 only: the Claude and Gemini peers answered |
 | Antigravity as the host | Round 1 only: the Claude and Codex peers answered |
 | Write mode (`AITF_WRITE=coder`) | In a temporary git repository, Codex fixed a one-line bug and the tests passed |
 | `install.sh`, `detect`, `ping` | Installed into the three CLIs, showed the login status, showed the reason for a failed call (Codex limit) |
-| `/deep_setup`, `/model_change` | In a new Claude Code session: connection table → role questions → save → connection test. `/model_change` saved only the roles given. In Antigravity, `aitf setup` showed the connection table and the role table (saving was not tested) |
+| `/aitf change`, `/model_change` (now `/aitf change`) | In a new Claude Code session: connection table → role questions → save → connection test. `/model_change` saved only the roles given. In Antigravity, `aitf change` showed the connection table and the role table (saving was not tested) |
 | Plugin install | Claude Code and Codex: installed from this GitHub repository, confirmed that the skill files matched the repository, then removed. Antigravity: installed with `agy plugin install` |
 | What peers can reach (0.2.2) | In a test folder with marker files: the Claude peer read the file inside, was refused the files outside (a path in a temporary folder, a path under the home folder, a symbolic link, a file search), and opened a web page. The Antigravity peer read the file inside; its calls that tried to read outside (the same paths and the link) ended with no answer; its 4 attempts to create a file (file tool and shell, inside and outside) and its shell commands were refused; its web search worked. The Codex peer read the file inside and the files outside (temporary folder, home folder); its attempts to create a file (inside and outside) and a network request from the shell were refused; its web search worked; it listed no MCP tool (with `--ignore-user-config` alone, MCP tools from plugins and apps were still there). Write mode was checked again |
 | What a Codex peer can read (0.2.3) | In a test project under the home folder: the Codex peer read the files inside and ran `git log`; it was refused a file outside the project, a symbolic link to that file, a listing of the home folder, a file in a temporary folder and an image outside the project (image viewer); it could not create a file (shell and patch tool) or reach the network from the shell; its web search worked. A tool installed by Homebrew did not run under the same limits (checked in Codex's sandbox, without an AI call). In write mode Codex edited a file, and read the file outside the project |
 
-The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the rows after those. For 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again; for 0.2.2, only `ping` and the 0.2.2 row; for 0.2.3, only `ping` of the Codex `coder` role and the 0.2.3 row.
+The first 7 rows of the table were run on an early 0.2.0 build and have not been run again since. Later changes were checked with the offline tests and the rows after those. For 0.2.1, of those, only `install.sh`, `detect` and `ping` were run again; for 0.2.2, only `ping` and the 0.2.2 row; for 0.2.3, only `ping` of the Codex `coder` role and the 0.2.3 row. For 0.3.0 (new command names, `web` roles, fallback roles, new rules) no AI was called: only the offline tests were run.
 
 Not checked: real calls to `ollama` and `gdr`, what `detect` shows when logged out (both tested with stub CLIs only), the ChatGPT desktop app, real AI calls on Linux and Windows, requests in languages other than Korean, whether an Antigravity peer can use MCP servers set up in Antigravity (none was set up on the test computer), whether the limits above hold on other CLI versions, whether the read limit of Codex peers works on Linux and Windows (it was checked on macOS only).
 
 ## Limitations and cautions
 
-- The Deep research features of the ChatGPT app and the Gemini app cannot be called from a CLI. Pass a report you got from the app with `+file <path>`, or use the paid API (`gdr`).
+- The deep research features of the ChatGPT, Gemini and Claude websites cannot be called from a CLI. Run them yourself as `web` roles, pass a report you already have with `+file <path>`, or use the paid API (`gdr`). AiTF never drives those websites through a browser.
 - It does not drive chat web pages with browser automation to collect results. It calls the official CLIs only.
 - What a peer reads, and your prompt, go to that peer's service, and prompts and answers are saved as they are in `.aitf/`. `aitf.sh` does not send a prompt that holds key-shaped text (an API key, a private key), but it cannot recognize other secrets or personal data. Do not use it in a folder with sensitive material, and do not put personal data or secrets in a prompt. What each peer can reach is in the table under Script.
 - Antigravity peers can search the web but cannot open a page: opening one took a shell command, and commands are denied. Give work that needs the full text of a source to a Claude role.
