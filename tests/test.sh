@@ -641,7 +641,6 @@ ok "rules: the topic files keep their rule numbers" [ "$(numbered plan) $(number
 
 # 19. verdict marks and evidence tags: one fixed English spelling, color only in the host's report, and the older marks are gone
 MODES="$REPO/skills/aitf/modes"
-green=$(printf '\360\237\237\242') red=$(printf '\360\237\224\264') yellow=$(printf '\360\237\237\241')
 ok "marks: core gives each claim one verdict: agree, disagree or hold" has "$RULES/core.md" "Give each judged claim one verdict: supported (agree), wrong (disagree), or unsupported / cannot check (hold)"
 ok "marks: the host writes the verdicts in the user's language" has "$REPO/skills/aitf/SKILL.md" "Korean 동의 / 부정 / 보류"
 ok "marks: the host keeps the AI evaluation under its own heading" has "$REPO/skills/aitf/SKILL.md" "Keep the AI evaluation (positions, scores) under its own heading"
