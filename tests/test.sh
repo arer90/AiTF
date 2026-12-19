@@ -370,16 +370,44 @@ rm -rf "$R"
 
 # 13. install.sh: skill into every CLI found, then the status
 H3="$T/home3"
-mkdir -p "$H3"
+mkdir -p "$H3/.claude/commands" "$H3/.claude/skills/aitf/modes"
+printf "Run the \`aitf\` skill in **judge** mode\n" >"$H3/.claude/commands/deep_judge.md"
+printf "Run the \`aitf\` skill in **research** mode\n" >"$H3/.claude/commands/심층.md"
+echo "MY-OWN command" >"$H3/.claude/commands/deep_setup.md"
+echo "old setup mode" >"$H3/.claude/skills/aitf/modes/setup.md"
 export HOME="$H3"
 out=$(bash "$(dirname "$SH")/../../../install.sh" 2>&1)
 ok "install: Claude Code skill" [ -f "$H3/.claude/skills/aitf/scripts/aitf.sh" ]
 ok "install: Claude Code commands" [ -f "$H3/.claude/commands/hyper_research.md" ]
-ok "install: only the research command" [ "$(ls "$H3/.claude/commands")" = hyper_research.md ]
+ok "install: an old aitf command is removed" [ ! -e "$H3/.claude/commands/deep_judge.md" ]
+ok "install: an old Korean alias is removed" [ ! -e "$H3/.claude/commands/심층.md" ]
+ok "install: a file of your own with an old name stays" has "$H3/.claude/commands/deep_setup.md" "MY-OWN"
+ok "install: an old skill file is removed" [ ! -e "$H3/.claude/skills/aitf/modes/setup.md" ]
+ok "install: removals are reported" row "$out" "removed +old command .*deep_judge.md"
 ok "install: Codex skill" [ -f "$H3/.codex/skills/aitf/SKILL.md" ]
 ok "install: Antigravity plugin" arg nomark install
 ok "install: shows the connections" row "$out" '^claude +found +ok'
 ok "install: points to setup" row "$out" 'aitf change'
+
+# 13b. install.sh --update: pulls the latest version of the clone, then installs it
+R="$(cd "$(dirname "$SH")/../../.." && pwd)"
+UP="$T/up-origin"
+mkdir -p "$UP"
+cp -R "$R/install.sh" "$R/skills" "$R/commands" "$UP/"
+git -C "$UP" init -q && git -C "$UP" -c user.name=t -c user.email=t@t add -A &&
+  git -C "$UP" -c user.name=t -c user.email=t@t commit -qm v1
+git clone -q "$UP" "$T/up-clone"
+echo "# new in v2" >"$UP/commands/zz_new.md"
+git -C "$UP" -c user.name=t -c user.email=t@t add -A && git -C "$UP" -c user.name=t -c user.email=t@t commit -qm v2
+H4="$T/home4"
+mkdir -p "$H4"
+export HOME="$H4"
+out=$(bash "$T/up-clone/install.sh" --update 2>&1)
+ok "update: pulls the new version" [ -f "$T/up-clone/commands/zz_new.md" ]
+ok "update: installs the new version" [ -f "$H4/.claude/commands/zz_new.md" ]
+mkdir -p "$T/nogit" && cp "$R/install.sh" "$T/nogit/"
+out=$(bash "$T/nogit/install.sh" --update 2>&1)
+ok "update: refuses a folder that is not a git clone" row "$out" 'not a git clone'
 
 # 14. run output inside a project's .aitf stays out of git; its settings can still be committed
 G="$T/proj3"
