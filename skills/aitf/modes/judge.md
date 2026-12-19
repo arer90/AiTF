@@ -1,4 +1,4 @@
-# Judge mode (deep_judge)
+# Judge mode (aitf judge)
 
 Several AIs answer one subject independently, read each other's answers without names, evaluate them, and the leader rules.
 
@@ -14,6 +14,8 @@ Several AIs answer one subject independently, read each other's answers without 
 | plan or design | fit to the goal, alternatives and trade-offs, risk, feasibility, simplicity |
 | code or diff | correctness, security and risk, simplicity and maintainability, tests |
 | document or report | accuracy, sourcing, clarity, usefulness to the reader |
+| research idea or study design | distinct mechanisms, a deciding observation, fair comparison and controls, feasibility, simplest baseline |
+| experiment result | validity of the comparison (leakage, matched budgets), uncertainty, reproducibility, scope of the claim |
 
 When the whole subject is inside the prompt (code, a design, a calculation) and no outside fact is needed, run with `AITF_SEARCH=0`: it saves tokens on every codex call.
 
@@ -21,7 +23,7 @@ When the whole subject is inside the prompt (code, a design, a calculation) and 
 
 Each panelist answers alone and sees no other answer.
 
-OUTPUT: 1) position in at most three lines 2) reasons, one per line: claim | evidence or source | tag 3) when judging an artifact, a score of 1-5 per criterion with one line of reason 4) confidence 0-100, and the evidence that would change the position.
+OUTPUT: 1) position in at most three lines 2) reasons, one per line: claim | evidence or source | tag 3) when judging an artifact, a score of 1-5 per criterion with one line of reason 4) confidence as a band with its basis (core A.11), and the evidence that would change the position.
 
 ## Round 2: exchange and evaluation (`r2-exchange/`)
 
@@ -37,11 +39,13 @@ and then its own final position: kept or changed, and the evidence that caused t
 
 Write your own round-2 evaluation before you read the others, and open `pack/labels.tsv` only when you start the verdict.
 
-- **Ruling**: the answer, the confidence, and what it rests on.
-- **Claims**: claim | held by | verdict | evidence. Settle each disputed claim that matters by opening a primary source or running the computation yourself, not by counting votes. What you could not check stays "unresolved".
+- **Ruling**: the answer, its confidence as a band with its basis (core A.11), and what it rests on. Give each major decision and each inferred claim in the Claims table a band too.
+- **Claims**: claim | held by | verdict (동의 agree, 부정 disagree, 보류 hold) | confidence band and basis | evidence. Settle each disputed claim that matters by opening a primary source or running the computation yourself, not by counting votes. What you could not check stays "unresolved".
 - **Positions**: who kept and who changed, and why. Keep dissent with its reasoning.
 - **Scores**: per AI, the mean of the scores the *other* AIs gave it for each criterion, and how many of its critiques your checks confirmed or refuted.
 - **Open questions**, and what would settle them.
+
+Write the ruling and the claims first, as content. Put Positions and Scores after them under their own heading, `AI evaluation`, so the evaluation reads apart from the answer. Wherever an AI is named, put its mark (SKILL.md, "Marks") before the name.
 
 One extra round at most, and only when a dispute decides the ruling: put one targeted question to the AI that can supply the missing evidence, with `aitf.sh ask <role> <prompt-file> <answer-file>`.
 

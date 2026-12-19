@@ -9,22 +9,23 @@ AiTF(AI Task Force)는 여러 AI에 역할을 나눠 동시에 일을 시키고,
 
 | 명령 (Claude Code) | 하는 일 |
 |---|---|
-| `/deep_research <주제>` | 심층 조사: 조사 → 교차 평가 → 리더 판정 → 발표자 보고서. `/심층`, `/심층분석`도 같습니다 |
-| `/deep_judge <대상>` | 가진 AI들과 토의·판정: 각자 의견 → 서로 평가·반박 → 리더 판정. 대상은 질문, 주장, 계획, 설계, 코드, 문서 |
+| `/hyper_research <주제>` | 심층 조사: 조사 → 교차 평가 → 리더 판정 → 발표자 보고서 |
+| `/aitf judge <대상>` | 가진 AI들과 토의·판정: 각자 의견 → 서로 평가·반박 → 리더 판정. 대상은 질문, 주장, 계획, 설계, 코드, 문서 |
 | `/aitf task <작업>` | 역할을 나눠 만들기: 계획 → 구현·조사 → 검토 → 요약 |
-| `/deep_setup` | 첫 설정: 연결된 AI 확인 → 역할별 AI·모델·effort 선택 → 연결 시험. 처음 쓸 때는 자동으로 먼저 진행합니다 |
-| `/model_change [역할=제공자:모델:effort ...]` | 역할별 AI·모델·effort만 바꾸기. 인자 없이 쓰면 표를 보여 주고 묻습니다 |
+| `/aitf change [바꿀 것]` | 설정 바꾸기: 역할의 AI·모델·effort, 새 역할(로컬 모델, 웹 심층 리서치), 역할의 규칙 주제, 설정 지우기. 인자 없이 쓰면 전체 설정: 연결된 AI 확인 → 역할별 AI·모델·effort → 연결 시험. 처음 쓸 때는 자동으로 먼저 진행합니다 |
 
-Codex와 Antigravity에서는 `aitf` 스킬을 이름으로 부릅니다. 예: `aitf 스킬로 deep_judge: <대상>`, `aitf setup`, `aitf model_change leader=claude:sonnet`.
+Codex와 Antigravity에서는 `aitf` 스킬을 이름으로 부릅니다. 예: `aitf judge <대상>`, `aitf change`, `aitf change leader=claude:sonnet`.
 
 ## 역할
 
 | 역할 | 기본 AI | 하는 일 | 받는 규칙 |
 |---|---|---|---|
 | `leader` 리더 | Claude Opus (`claude opus`) | 계획, 독립 검토, 최종 판정 | core + plan + design |
-| `coder` 코딩 | Codex (`codex gpt-6.2-astra`) | 구현, 계산, 재현 | core + coding + design |
+| `coder` 코딩 | Codex (`codex gpt-6.2-astra`) | 구현, 계산, 재현 | core + coding + design + experiment |
 | `researcher` 조사 | Gemini (`agy gemini-4-neon-high`) | 자료 조사 | core + research |
 | `presenter` 발표 | Codex (`codex gpt-6.2-astra medium`) | 판정문으로 보고서 작성 | core + present |
+
+역할의 기본 AI가 설치되어 있지 않으면 목록의 다음 AI가 맡습니다. Codex(ChatGPT)만 있으면 모든 역할이 Codex, Antigravity(Gemini)만 있으면 모든 역할이 Gemini가 되고, Codex나 Antigravity가 없으면 Claude가 대신합니다. AI가 하나뿐이면 교차 평가는 같은 AI끼리의 검토가 됩니다. 로컬 모델만 쓰려면 `aitf change`로 모든 역할을 `ollama` 모델로 바꿉니다. 로컬 모델은 웹 검색을 못 하므로 그 주장은 모델이 아는 것과 넘겨준 파일에만 근거합니다.
 
 지금 쓰고 있는 AI가 **호스트**입니다. 호스트는 제공자와 모델이 모두 자기와 같은 역할만 직접 하고, 나머지는 `aitf.sh`로 부릅니다.
 리더가 호스트가 아니면 호스트는 진행만 맡고 판정은 리더 호출로 받습니다.
@@ -34,8 +35,8 @@ Codex와 Antigravity에서는 `aitf` 스킬을 이름으로 부릅니다. 예: `
 
 ### 역할 바꾸기
 
-- **이번 한 번**: 말로 하거나(`코딩은 claude sonnet으로`) 인자로 줍니다: `/deep_judge <대상> coder=claude:sonnet:high -agy`
-- **계속**: `/model_change coder=codex:gpt-6.2-astra:high`처럼 바로 바꾸거나, `/deep_setup`으로 처음부터 다시 고르거나, 터미널에서 바꾸거나(`aitf.sh set coder codex gpt-6.2-astra high`), 파일에 바꿀 줄만 적습니다: `~/.config/aitf/roles.conf`(모든 프로젝트), `./.aitf/roles.conf`(이 프로젝트).
+- **이번 한 번**: 말로 하거나(`코딩은 claude sonnet으로`) 인자로 줍니다: `/aitf judge <대상> coder=claude:sonnet:high -agy`
+- **계속**: `/aitf change coder=codex:gpt-6.2-astra:high`처럼 바로 바꾸거나, `/aitf change`으로 처음부터 다시 고르거나, 터미널에서 바꾸거나(`aitf.sh set coder codex gpt-6.2-astra high`), 파일에 바꿀 줄만 적습니다: `~/.config/aitf/roles.conf`(모든 프로젝트), `./.aitf/roles.conf`(이 프로젝트).
 
 ```text
 # <역할> = <제공자> [모델] [effort]      "-"는 CLI 기본값
@@ -48,11 +49,11 @@ rules.skeptic = research                # 그 역할이 받을 규칙 주제
 
 확인: `skills/aitf/scripts/aitf.sh roles`. 우선순위는 실행 폴더 > 프로젝트 > 사용자 > 기본값입니다.
 
-`/model_change`가 바꾸는 것은 **역할을 맡는 AI**입니다(판정하는 리더 포함). 지금 대화하고 있는 호스트 자체의 모델은 그 앱의 모델 선택 메뉴에서 바꿉니다.
+`/aitf change`가 바꾸는 것은 **역할을 맡는 AI**입니다(판정하는 리더 포함). 지금 대화하고 있는 호스트 자체의 모델은 그 앱의 모델 선택 메뉴에서 바꿉니다.
 
 ## 진행 순서
 
-| 단계 | `/deep_research` | `/deep_judge` |
+| 단계 | `/hyper_research` | `/aitf judge` |
 |---|---|---|
 | 1 | 리더가 질문·범위·기준일을 고정하고 하위 질문으로 나눔 | 판정 기준 3\~5개를 정함 |
 | 2 | 조사·계산·리더의 독립 검토를 동시에, 서로 보지 않고 | 각 AI가 서로 보지 않고 의견 |
@@ -82,6 +83,8 @@ rules.skeptic = research                # 그 역할이 받을 규칙 주제
 | `plan.md` | 목표·비목표·완료 조건, 사전 부검, 되돌릴 수 있는 결정, 규모 맞추기 |
 | `design.md` | 짧은 설계 문서, 대안 비교, ADR, 경계 먼저, 실패 설계, UI·연구 설계 |
 | `coding.md` | 읽고 쓰기, 검사 먼저, 작은 변경, 패키지 실재 확인, 테스트 조작 금지, 가설-검증 디버깅 |
+| `experiment.md` | 실행 조건 고정, 누출 검사 먼저, 공정 비교와 제거 실험, 유리한 seed 고르기 금지, 결과 전 허용 오차 고정, 처음 갈라지는 지점 찾기, 재현 판정 |
+| `app-chatgpt.md`, `app-gemini.md`, `app-claude.md` | `web` 역할에 붙이는 앱 전용 문장(선택). 주제를 직접 추가하기 전에는 보내지 않아 모든 앱이 같은 질문을 받습니다 |
 | `research.md` | 질문 고정, 1차 출처, 교차 확인, 반대 증거, 통계 보고, 검색 기록 |
 | `present.md` | 판정문 밖 내용 금지, 결론 먼저, 태그·출처 유지 |
 
@@ -134,7 +137,7 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 
 | 어디서 쓰나 | 스킬로 (`install.sh`가 하는 일) | 플러그인으로 |
 |---|---|---|
-| Claude Code (터미널, 데스크톱 앱의 Code 탭) | `~/.claude/skills/aitf`, `~/.claude/commands/`에 복사. `/deep_research`처럼 짧게 실행 | 터미널에서 `claude plugin install aitf --marketplace arer90/AiTF`. 명령 이름은 `/aitf:deep_research` 형태 |
+| Claude Code (터미널, 데스크톱 앱의 Code 탭) | `~/.claude/skills/aitf`, `~/.claude/commands/`에 복사. `/hyper_research`처럼 짧게 실행 | 터미널에서 `claude plugin install aitf --marketplace arer90/AiTF`. 명령 이름은 `/aitf:hyper_research` 형태 |
 | Codex CLI | `~/.codex/skills/aitf`에 복사 | `codex plugin marketplace add arer90/AiTF` 다음 `codex plugin add aitf@aitf` |
 | Antigravity CLI (`agy`) | 플러그인으로만 설치됩니다 | `agy plugin install <받은 폴더>` |
 
@@ -145,7 +148,7 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 
 ### 2. 첫 설정
 
-처음 `/deep_research`나 `/deep_judge`를 쓰면 설정부터 진행합니다. 따로 하려면 `/deep_setup`(Codex, Antigravity에서는 `aitf setup`).
+처음 `/hyper_research`나 `/aitf judge`를 쓰면 설정부터 진행합니다. 따로 하려면 `/aitf change`(Codex, Antigravity에서는 `aitf change`).
 
 1. **연결**: CLI 설치와 로그인 상태를 표로 보여 줍니다(`aitf.sh detect`). 로그인이 안 된 곳은 표에 나온 명령(`claude auth login`, `codex login`, `agy login`)을 직접 실행합니다. AI가 비밀번호나 인증 코드를 대신 넣지 않습니다.
 2. **역할과 모델**: 리더, 코딩, 조사, 발표를 어느 AI의 어떤 모델과 effort로 할지 하나씩 묻고 저장합니다(`aitf.sh set`). 역할을 더 만들 수도 있습니다.
@@ -182,6 +185,7 @@ aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶�
 | `agy` | 로그인 (Google) | `agy --print --sandbox`, 파일 쓰기와 명령 실행 거부 |
 | `ollama` | 로컬 | `ollama run <모델>` |
 | `gdr` | 유료 API | Gemini Deep Research (`gemini-api`) |
+| `web` | 내 구독, 브라우저에서 | ChatGPT·Gemini·Claude 웹사이트의 심층 리서치를 사용자가 직접 실행: `web_gemini = web gemini <모델>`. AiTF가 할 일과 붙여넣을 프롬프트(researcher와 같은 내용)를 보여 주고, 보고서를 저장하면 그 역할이 끝납니다 |
 
 `aitf.sh`가 부른 피어가 내 컴퓨터에서 할 수 있는 일:
 
@@ -207,26 +211,26 @@ bash tests/test.sh
 
 | 시험 | 결과 |
 |---|---|
-| `/deep_judge`, Claude Opus 세션이 리더 | 의견 → 익명 평가 → 판정, 138초. 계산 문제의 판정(양성예측도 26.9%)이 검산과 일치 |
-| `/deep_judge`, 리더를 피어로 호출 (세션은 Sonnet) | Opus 호출 3회(의견, 평가, 판정), 195초 |
-| `/deep_research`, 교차 평가 생략(`quick`) | 조사 → 판정 → 보고서, 216초 |
-| `/deep_research`, 교차 평가 포함 | 493초. 도중에 Codex가 사용량 한도로 실패하자 호스트가 그 역할을 Claude 피어로 넘기고 그 사실을 보고 |
+| `/aitf judge`, Claude Opus 세션이 리더 | 의견 → 익명 평가 → 판정, 138초. 계산 문제의 판정(양성예측도 26.9%)이 검산과 일치 |
+| `/aitf judge`, 리더를 피어로 호출 (세션은 Sonnet) | Opus 호출 3회(의견, 평가, 판정), 195초 |
+| `/hyper_research`, 교차 평가 생략(`quick`) | 조사 → 판정 → 보고서, 216초 |
+| `/hyper_research`, 교차 평가 포함 | 493초. 도중에 Codex가 사용량 한도로 실패하자 호스트가 그 역할을 Claude 피어로 넘기고 그 사실을 보고 |
 | Codex가 호스트 | 1라운드만: Claude, Gemini 피어가 응답 |
 | Antigravity가 호스트 | 1라운드만: Claude, Codex 피어가 응답 |
 | 쓰기 모드 (`AITF_WRITE=coder`) | 임시 git 저장소에서 Codex가 한 줄 버그를 고쳤고 테스트 통과 |
 | `install.sh`, `detect`, `ping` | 세 CLI에 설치, 로그인 상태 표시, 실패한 호출의 이유(Codex 한도) 표시 |
-| `/deep_setup`, `/model_change` | 새 Claude Code 세션에서 연결 표 → 역할 질문 → 저장 → 연결 시험 순으로 진행. `/model_change`는 지정한 역할만 저장. Antigravity에서는 `aitf setup`이 연결 표와 역할표를 표시(저장은 시험하지 않음) |
+| `/aitf change`, `/model_change` (지금은 `/aitf change`) | 새 Claude Code 세션에서 연결 표 → 역할 질문 → 저장 → 연결 시험 순으로 진행. `/model_change`는 지정한 역할만 저장. Antigravity에서는 `aitf change`이 연결 표와 역할표를 표시(저장은 시험하지 않음) |
 | 플러그인 설치 | Claude Code와 Codex: 이 GitHub 저장소에서 설치해 스킬 파일이 저장소와 같은지 확인한 뒤 제거. Antigravity: `agy plugin install`로 설치 |
 | 피어가 닿는 범위 (0.2.2) | 표식 파일을 둔 시험 폴더에서: Claude 피어는 폴더 안 파일을 읽었고, 폴더 밖 파일(임시 폴더 경로, 홈 폴더 아래 경로, 심볼릭 링크, 파일 찾기)은 거부당했으며, 웹 페이지를 열었음. Antigravity 피어는 폴더 안 파일을 읽었고, 폴더 밖(같은 경로와 링크)을 읽으려 한 호출은 답 없이 끝났으며, 파일 만들기 시도 4가지(파일 도구와 셸, 폴더 안과 밖)와 셸 명령은 거부당했고, 웹 검색은 동작. Codex 피어는 폴더 안 파일과 폴더 밖 파일(임시 폴더, 홈 폴더)을 읽었고, 파일 만들기 시도(폴더 안과 밖)와 셸에서의 네트워크 요청은 거부당했으며, 웹 검색은 동작했고, MCP 도구는 하나도 나열하지 않았음(`--ignore-user-config`만 썼을 때는 플러그인과 앱의 MCP 도구가 남아 있었음). 쓰기 모드도 다시 확인 |
 | Codex 피어가 읽는 범위 (0.2.3) | 홈 폴더 아래에 둔 시험 프로젝트에서: Codex 피어는 프로젝트 안 파일을 읽고 `git log`를 실행했으며, 프로젝트 밖 파일, 그 파일을 가리키는 심볼릭 링크, 홈 폴더 목록, 임시 폴더의 파일, 프로젝트 밖 이미지(이미지 보기 도구)는 거부당했고, 파일 만들기(셸과 패치 도구)와 셸에서의 네트워크 요청도 거부당했으며, 웹 검색은 동작. Homebrew로 설치한 도구는 같은 제한에서 실행되지 않았음(AI 호출 없이 Codex 샌드박스로 확인). 쓰기 모드에서는 Codex가 파일을 고쳤고 프로젝트 밖 파일도 읽었음 |
 
-표의 처음 7줄은 0.2.0 초기 빌드에서 실행했고 그 뒤로 다시 실행하지 않았습니다. 이후 변경은 오프라인 테스트와 표의 그다음 줄들로 확인했습니다. 0.2.1에서는 그중 `install.sh`, `detect`, `ping`만, 0.2.2에서는 `ping`과 0.2.2 줄만, 0.2.3에서는 Codex `coder` 역할의 `ping`과 0.2.3 줄만 다시 실행했습니다.
+표의 처음 7줄은 0.2.0 초기 빌드에서 실행했고 그 뒤로 다시 실행하지 않았습니다. 이후 변경은 오프라인 테스트와 표의 그다음 줄들로 확인했습니다. 0.2.1에서는 그중 `install.sh`, `detect`, `ping`만, 0.2.2에서는 `ping`과 0.2.2 줄만, 0.2.3에서는 Codex `coder` 역할의 `ping`과 0.2.3 줄만 다시 실행했습니다. 0.3.0(새 명령 이름, `web` 역할, 역할 대체 순서, 새 규칙)에서는 AI를 호출하지 않았고 오프라인 테스트만 실행했습니다.
 
 확인하지 못한 것: `ollama`와 `gdr`의 실제 호출, 로그아웃 상태에서 `detect`가 내는 표시(둘 다 가짜 CLI로만 검사), ChatGPT 데스크톱 앱, Linux와 Windows에서의 실제 AI 호출, 한국어가 아닌 언어로 한 요청, Antigravity에 MCP 서버를 설정했을 때 Antigravity 피어가 그것을 쓸 수 있는지(시험한 컴퓨터에는 설정된 서버가 없었음), 다른 CLI 버전에서도 위 제한이 같은지, Linux와 Windows에서 Codex 피어의 읽기 제한이 동작하는지(macOS에서만 확인).
 
 ## 한계와 주의
 
-- ChatGPT 앱과 Gemini 앱의 Deep research 기능은 CLI로 부를 수 없습니다. 앱에서 받은 보고서를 `+file <경로>`로 넘기거나 유료 API(`gdr`)를 씁니다.
+- ChatGPT·Gemini·Claude 웹사이트의 심층 리서치는 CLI로 부를 수 없습니다. `web` 역할로 직접 실행하거나, 이미 받은 보고서를 `+file <경로>`로 넘기거나, 유료 API(`gdr`)를 씁니다. AiTF는 그 웹사이트를 브라우저로 조작하지 않습니다.
 - 채팅 웹 화면을 브라우저 자동화로 조작해 결과를 가져오는 방식은 쓰지 않습니다. 공식 CLI만 호출합니다.
 - 피어가 읽은 내용과 질문은 그 피어의 서비스로 전송되고, 질문과 답은 `.aitf/`에 그대로 저장됩니다. `aitf.sh`는 키 모양 문자열(API 키, 개인 키)이 든 질문을 보내지 않지만, 그 밖의 비밀이나 개인정보는 알아보지 못합니다. 민감한 자료가 있는 폴더에서는 쓰지 말고, 질문에 개인정보나 비밀 값을 넣지 마세요. 피어마다 닿는 범위는 스크립트 항목의 표에 있습니다.
 - Antigravity 피어는 웹 검색은 하지만 웹 페이지를 열지 못합니다. 페이지를 여는 데 셸 명령을 썼는데, 명령 실행을 막았기 때문입니다. 원문을 읽어야 하는 일은 Claude 역할에 맡기세요.

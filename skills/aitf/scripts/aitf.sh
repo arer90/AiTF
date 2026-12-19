@@ -5,14 +5,19 @@
 #   aitf.sh roles [dir]                   who plays which role: provider, model, effort, rule topics
 #   aitf.sh set <role> <provider> [model] [effort]   change a role in your settings (every project)
 #   aitf.sh set rules.<role> <topic> ...  change the rule topics a role receives
+#   aitf.sh unset <role>|rules.<role>     take a line out of your settings (a shipped role goes back to its default)
 #   aitf.sh ping [role ...]               connection test: one short call per distinct setting
 #   aitf.sh rules <role> [dir]            the rules text that <role> receives
 #   aitf.sh ask <role> <prompt> <answer>  one call
-#   aitf.sh run <dir>                     every <role>.prompt.md in <dir>, in parallel -> <role>.answer.md
+#   aitf.sh run <dir> [role ...]          every <role>.prompt.md in <dir> (or only the roles named), in parallel
+#                                         -> <role>.answer.md
 #   aitf.sh pack <dir> [title]            anonymize <dir>/*.answer.md -> <dir>/pack/all.md, for-<role>.md, labels.tsv
 #
 # A role is a line "<role> = <provider> [model] [effort]" in roles.conf; "-" keeps the CLI's own default.
-# Providers: claude | codex | agy (login) - ollama (local) - gdr (Gemini Deep Research API, paid).
+# Providers: claude | codex | agy (login) - ollama (local) - gdr (Gemini Deep Research API, paid)
+#   - web <app> [model]: the deep research of an app's own website (chatgpt, gemini, claude), run by the user
+#     with their subscription. aitf.sh writes <role>.sent.md, says WAITING with what to do, and the role is ok
+#     once the user has saved the report as <role>.answer.md. Run it again with "run <dir> <role>".
 # First match wins: <dir>/roles.conf, <dir>/../roles.conf, <project>/.aitf/roles.conf,
 #   ~/.config/aitf/roles.conf, then the roles.conf shipped with this skill.
 # Every prompt is sent as rules/core.md + the topics of "rules.<role> = ..." + the prompt file, in which
@@ -80,9 +85,53 @@ conf_get() { # conf_get <key> <dir> -> value of the first "<key> = value" line i
   return 1
 }
 
+installed() { # installed <provider>: is its CLI on this machine? (web needs none)
+  case $1 in
+    web) return 0 ;;
+    gdr) command -v gemini-api >/dev/null 2>&1 ;;
+    *) command -v "$1" >/dev/null 2>&1 ;;
+  esac
+}
+
 spec_of() { # spec_of <role> <dir> -> "provider [model] [effort]"; a provider name is a role too
-  conf_get "$1" "$2" && return 0
+  # A value "A | B | C" lists choices: the first whose CLI is installed wins, else the first.
+  local v rest alt first=
+  if v=$(conf_get "$1" "$2"); then
+    rest=$v
+    while :; do
+      alt=${rest%%|*}
+      alt=$(printf '%s' "$alt" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+      [ -n "$first" ] || first=$alt
+      installed "${alt%% *}" && { printf '%s' "$alt"; return 0; }
+      [ "${rest#*|}" != "$rest" ] || break
+      rest=${rest#*|}
+    done
+    printf '%s' "$first"
+    return 0
+  fi
   case $1 in claude | codex | agy | ollama | gdr) printf '%s' "$1" ;; *) return 1 ;; esac
+}
+
+web_url() { # web_url <app> -> the address of the app's website
+  case $1 in
+    chatgpt) echo https://chatgpt.com/ ;;
+    gemini) echo https://gemini.google.com/ ;;
+    claude) echo https://claude.ai/ ;;
+  esac
+}
+
+webask() { # webask <role> <app> <model> <sent-file> <answer-file>: the user runs the app's deep research
+  [ -s "$5" ] && return 0
+  local url
+  url=$(web_url "$2")
+  {
+    echo "1. open ${url:-the $2 website} and sign in with your own account"
+    echo "2. choose its deep research${3:+ and the model $3}"
+    echo "3. paste the whole text of $4, unchanged"
+    echo "4. save the finished report as text in $5"
+  } >"$5.log"
+  echo "WAITING $1: $2 deep research by you, steps in $5.log" >&2
+  return 3
 }
 
 role_names() { # every role named in the lookup chain, shipped ones first
@@ -100,9 +149,16 @@ rule_file() { # rule_file <topic> -> the first rule file for that topic: project
   return 1
 }
 
+topics_of() { # topics_of <role> <dir> -> its rule topics besides core
+  # A web role with no topics of its own gets the researcher's, so that it is asked the same as the researcher.
+  conf_get "rules.$1" "$2" && return 0
+  case $(spec_of "$1" "$2") in web*) conf_get rules.researcher "$2" ;; esac
+  return 0
+}
+
 rules_text() { # rules_text <role> <dir> -> core rules plus the role's topics; fails if a topic has no file
   local t f rc=0
-  for t in core $(conf_get "rules.$1" "$2"); do
+  for t in core $(topics_of "$1" "$2"); do
     if f=$(rule_file "$t"); then
       cat "$f"
       echo
@@ -186,10 +242,15 @@ ask() { # ask <role> <prompt-file> <answer-file>
   p=$1 m=${2:-} e=${3:-}
   [ "$m" = - ] && m=
   [ "$e" = - ] && e=
-  case $p in claude | codex | agy | ollama | gdr) ;; *) echo "FAILED $role: unknown provider '$p'" >&2; return 2 ;; esac
+  case $p in claude | codex | agy | ollama | gdr | web) ;; *) echo "FAILED $role: unknown provider '$p'" >&2; return 2 ;; esac
   case " ${AITF_WRITE:-} " in *" $role "*) w=1 ;; esac
   if [ -n "$w" ] && [ "$p" != codex ]; then echo "FAILED $role: write mode works with codex only" >&2; return 2; fi
-  : >"$out"
+  if [ "$p" = web ]; then
+    [ -n "$m" ] || { echo "FAILED $role: web needs an app: <role> = web chatgpt|gemini|claude [model]" >&2; return 2; }
+    [ -s "$out" ] && return 0 # the user saved the report: keep it
+  else
+    : >"$out"
+  fi
   sent=${out%.answer.md}.sent.md
   build "$role" "$in" "$d" >"$sent" 2>"$out.log" || { echo "FAILED $role: $(cat "$out.log")" >&2; return 2; }
   k=$(grep -naE -- "$KEYS" "$sent" | cut -d: -f1 | tr '\n' ' ')
@@ -198,6 +259,7 @@ ask() { # ask <role> <prompt-file> <answer-file>
     echo "FAILED $role: $(cat "$out.log")" >&2
     return 2
   fi
+  if [ "$p" = web ]; then webask "$role" "$m" "$e" "$sent" "$out"; return $?; fi
   t=${AITF_TIMEOUT:-1200}
   [ "$p" = gdr ] && t=${AITF_TIMEOUT:-3600}
   call "$p" "$m" "$e" "$sent" "$out" "$w" &
@@ -226,27 +288,34 @@ ask() { # ask <role> <prompt-file> <answer-file>
   return $rc
 }
 
-run() { # run <dir>
-  local d=$1 f role code msg rc=0 found=0
+run() { # run <dir> [role ...]
+  local d=$1 f role code msg rc=0 found=0 only
+  shift
+  only=" $* "
   anchor "$d"
   private
   for f in "$d"/*.prompt.md; do
     [ -e "$f" ] || continue
-    found=1
     role=$(basename "$f" .prompt.md)
+    [ "$only" = "  " ] || case $only in *" $role "*) ;; *) continue ;; esac
+    found=1
     rm -f "$d/$role.status"
     (
       msg=$(ask "$role" "$f" "$d/$role.answer.md" 2>&1 >/dev/null)
       printf '%s\n%s\n' "$?" "$msg" >"$d/$role.status"
     ) &
   done
-  [ $found -eq 1 ] || { echo "no <role>.prompt.md files in $d" >&2; return 2; }
+  [ $found -eq 1 ] || { echo "no <role>.prompt.md files in $d${*:+ for: $*}" >&2; return 2; }
   wait
   for f in "$d"/*.prompt.md; do
     role=$(basename "$f" .prompt.md)
+    [ "$only" = "  " ] || case $only in *" $role "*) ;; *) continue ;; esac
     { read -r code; read -r msg; } <"$d/$role.status"
     if [ "$code" = 0 ]; then
       echo "ok      $role  ($(spec_of "$role" "$d"))"
+    elif [ "${msg#WAITING }" != "$msg" ]; then
+      echo "WAITING $role  ${msg#WAITING $role: }"
+      [ $rc -ne 0 ] || rc=3
     else
       echo "FAILED  $role  ${msg#FAILED $role}"
       rc=1
@@ -294,13 +363,14 @@ roles() { # roles [dir]
     set -- $spec
     cli=$1
     [ "$cli" = gdr ] && cli=gemini-api
+    [ "$cli" = web ] && cli=bash # no CLI: the user runs it in a browser
     if command -v "$cli" >/dev/null 2>&1; then cli=found; else cli=missing; fi
-    printf '%-12s %-8s %-24s %-8s %-8s %s\n' "$r" "$1" "${2:--}" "${3:--}" "$cli" "core $(conf_get "rules.$r" "$d")"
+    printf '%-12s %-8s %-24s %-8s %-8s %s\n' "$r" "$1" "${2:--}" "${3:--}" "$cli" "core $(topics_of "$r" "$d")"
   done
   if [ -f "$USERCONF/roles.conf" ]; then
     echo "your settings: $USERCONF/roles.conf"
   elif [ ! -f "$PROJ/roles.conf" ]; then
-    echo "your settings: none yet, the shipped defaults are in use (first run: do setup mode)"
+    echo "your settings: none yet, the shipped defaults are in use (first run: do change mode)"
   fi
   if [ -f "$PROJ/roles.conf" ]; then echo "project settings: $PROJ/roles.conf"; fi
 }
@@ -316,8 +386,8 @@ set_conf() { # set_conf <key> <value...>: write "<key> = <value>" to the user's 
     *[!A-Za-z0-9_-]*) echo "bad role name '$k': letters, digits, - and _ only" >&2; return 2 ;;
     *)
       case $1 in
-        claude | codex | agy | ollama | gdr) ;;
-        *) echo "unknown provider '$1': use claude, codex, agy, ollama or gdr" >&2; return 2 ;;
+        claude | codex | agy | ollama | gdr | web) ;;
+        *) echo "unknown provider '$1': use claude, codex, agy, ollama, gdr or web" >&2; return 2 ;;
       esac ;;
   esac
   mkdir -p "$USERCONF" || return 2
@@ -329,6 +399,17 @@ set_conf() { # set_conf <key> <value...>: write "<key> = <value>" to the user's 
   }' "$f" >"$f.tmp" && mv "$f.tmp" "$f" || return 2
   echo "$k = $*" >>"$f"
   echo "saved: $k = $*  ($f)"
+}
+
+unset_conf() { # unset_conf <key>: take "<key> = ..." out of the user's roles.conf
+  local k=$1 f=$USERCONF/roles.conf v
+  [ -f "$f" ] && grep -qE "^[[:space:]]*$k[[:space:]]*=" "$f" || { echo "not in $f: $k" >&2; return 2; }
+  awk -v k="$k" '{
+    line = $0; sub(/#.*/, "", line); i = index(line, "="); key = substr(line, 1, i - 1)
+    gsub(/[ \t]/, "", key)
+    if (!(i && key == k)) print
+  }' "$f" >"$f.tmp" && mv "$f.tmp" "$f" || return 2
+  if v=$(conf_get "$k" ""); then echo "removed: $k  ($f); now: $k = $v"; else echo "removed: $k  ($f)"; fi
 }
 
 ping() { # ping [role ...]: one short call per distinct setting, without rules or web search
@@ -343,6 +424,7 @@ ping() { # ping [role ...]: one short call per distinct setting, without rules o
       continue
     fi
     case $spec in gdr*) echo "skipped $r  ($spec: paid API, never called by ping)"; continue ;; esac
+    case $spec in web*) echo "skipped $r  ($spec: run by you in the browser)"; continue ;; esac
     case $seen in *"|$spec|"*) echo "same    $r  ($spec)"; continue ;; esac
     seen="$seen$spec|"
     echo "Reply with the single word OK." >"$d/$r.prompt.md"
@@ -397,10 +479,11 @@ case ${1:-} in
   detect) detect ;;
   roles) roles "${2:-}" ;;
   set) [ $# -ge 3 ] || { usage; exit 2; }; shift; set_conf "$@" ;;
+  unset) [ $# -eq 2 ] || { usage; exit 2; }; unset_conf "$2" ;;
   ping) shift; ping "$@" ;;
   rules) [ $# -ge 2 ] || { usage; exit 2; }; anchor "${3:-}"; rules_text "$2" "${3:-}" ;;
   ask) [ $# -eq 4 ] || { usage; exit 2; }; ask "$2" "$3" "$4" ;;
-  run) [ $# -eq 2 ] || { usage; exit 2; }; run "$2" ;;
+  run) [ $# -ge 2 ] || { usage; exit 2; }; shift; run "$@" ;;
   pack) [ $# -ge 2 ] || { usage; exit 2; }; pack "$2" "${3:-Answer}" ;;
   *) usage; exit 2 ;;
 esac
