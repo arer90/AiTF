@@ -403,7 +403,7 @@ set_conf() { # set_conf <key> <value...>: write "<key> = <value>" to the user's 
 
 unset_conf() { # unset_conf <key>: take "<key> = ..." out of the user's roles.conf
   local k=$1 f=$USERCONF/roles.conf v
-  [ -f "$f" ] && grep -qE "^[[:space:]]*$k[[:space:]]*=" "$f" || { echo "not in $f: $k" >&2; return 2; }
+  [ -f "$f" ] && grep -qE "^[[:space:]]*${k}[[:space:]]*=" "$f" || { echo "not in $f: $k" >&2; return 2; }
   awk -v k="$k" '{
     line = $0; sub(/#.*/, "", line); i = index(line, "="); key = substr(line, 1, i - 1)
     gsub(/[ \t]/, "", key)
