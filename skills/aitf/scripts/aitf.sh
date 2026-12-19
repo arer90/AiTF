@@ -151,18 +151,10 @@ spec_of() { # spec_of <role> <dir> -> "provider [model] [effort]"; a provider na
   case $1 in claude | codex | agy | ollama | gdr) printf '%s' "$1" ;; *) return 1 ;; esac
 }
 
-web_url() { # web_url <app> -> the address of the app's website
-  case $1 in
-    chatgpt) echo https://chatgpt.com/ ;;
-    gemini) echo https://gemini.google.com/ ;;
-    claude) echo https://claude.ai/ ;;
-  esac
-}
-
 webask() { # webask <role> <app> <model> <sent-file> <answer-file>: the user runs the app's deep research
   [ -s "$5" ] && return 0
   local url
-  url=$(web_url "$2")
+  case $2 in chatgpt) url=https://chatgpt.com/ ;; gemini) url=https://gemini.google.com/ ;; claude) url=https://claude.ai/ ;; esac
   {
     echo "1. open ${url:-the $2 website} and sign in with your own account"
     echo "2. choose its deep research${3:+ and the model $3}"
@@ -352,6 +344,10 @@ ask() { # ask <role> <prompt-file> <answer-file>
   return $rc
 }
 
+state() { # state <role> <message>: LIMIT when ask reported a usage or rate limit, else FAILED
+  case $2 in "LIMIT $1 "*) echo LIMIT ;; *) echo FAILED ;; esac
+}
+
 run() { # run <dir> [role ...]
   local d=$1 f role code msg size rc=0 found=0 s only
   shift
@@ -382,8 +378,7 @@ run() { # run <dir> [role ...]
       echo "WAITING $role  ${msg#WAITING $role: }"
       [ $rc -ne 0 ] || rc=3
     else
-      s=FAILED
-      case $msg in "LIMIT $role "*) s=LIMIT ;; esac
+      s=$(state "$role" "$msg")
       printf '%-7s %s  %s  %s\n' "$s" "$role" "${msg#"$s $role"}" "$size"
       rc=1
     fi
@@ -705,8 +700,7 @@ ping() { # ping [--quiz] [role ...]: one short call per distinct setting, withou
       code=1 msg="FAILED $r no status file" # kept when the call wrote no status
       { read -r code; read -r msg; } 2>/dev/null <"$w/$r.status"
       if [ "$code" != 0 ]; then
-        s=FAILED
-        case $msg in "LIMIT $r "*) s=LIMIT ;; esac
+        s=$(state "$r" "$msg")
         printf '%-7s %s  %s\n' "$s" "$r" "${msg#"$s $r"}"
         rc=1
         continue

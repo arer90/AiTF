@@ -21,7 +21,7 @@ You are the **host**: the AI the user is talking to. You conduct the run. The ot
 
 ## 2. Rules
 
-`aitf.sh` puts the shared rules (`rules/core.md` plus the role's topics) in front of every prompt it sends. Read yours once with `aitf.sh rules <your role>` and follow them too.
+`aitf.sh` puts the shared rules (`rules/core.md` plus the role's topics) in front of every prompt it sends. Read yours once with `aitf.sh rules <your role>` and follow them too. For an experiment or a reproduction, add the `experiment` topic to the roles that run it, in `<run-dir>/roles.conf`: `rules.coder = coding design experiment`.
 
 ## 3. Run
 

@@ -93,7 +93,7 @@ ok "roles: leader is claude opus" row "$out" '^leader +claude +opus '
 ok "roles: coder is codex gpt-6.2-astra high" row "$out" '^coder +codex +gpt-6.2-astra +high '
 ok "roles: researcher is agy gemini-4-neon-high" row "$out" '^researcher +agy +gemini-4-neon-high '
 ok "roles: presenter is codex gpt-6.2-astra medium" row "$out" '^presenter +codex +gpt-6.2-astra +medium '
-ok "roles: rule topics listed" row "$out" '^coder .*core coding design experiment'
+ok "roles: rule topics listed" row "$out" '^coder .*core coding design$'
 
 # 2. run: every role reaches its CLI with its model, effort and rules
 R="runs/r 1"
@@ -132,8 +132,8 @@ ok "rules: leader gets plan" has "$CALLS/MARK-leader.prompt" "(plan)"
 ok "rules: leader gets design" has "$CALLS/MARK-leader.prompt" "(design)"
 ok "rules: coder gets coding" has "$CALLS/MARK-coder.prompt" "(coding)"
 ok "rules: coder gets design" has "$CALLS/MARK-coder.prompt" "(design)"
-ok "rules: coder gets experiment" has "$CALLS/MARK-coder.prompt" "(experiment)"
-ok "rules: researcher does not get experiment" no has "$CALLS/MARK-researcher.prompt" "(experiment)"
+ok "rules: coder gets coding" has "$CALLS/MARK-coder.prompt" "(coding)"
+ok "rules: no role gets experiment by default" no has "$CALLS/MARK-coder.prompt" "(experiment)"
 ok "rules: coder does not get research" no has "$CALLS/MARK-coder.prompt" "(research)"
 ok "rules: researcher gets research" has "$CALLS/MARK-researcher.prompt" "(research)"
 ok "rules: presenter gets present" has "$CALLS/MARK-presenter.prompt" "(present)"
@@ -635,7 +635,7 @@ ok "rules: A.11 asks for a terse voice in answers to the host or another AI, not
 ok "rules: A.11 leaves A.1 and A.10 in force" has "$RULES/core.md" "A.1 and A.10 still hold."
 ok "rules: A.11 keeps full sentences where a fragment could mislead or is kept" has "$RULES/core.md" "Full sentences for questions, warnings, irreversible steps, step order and text kept as a document, comment or commit."
 ok "rules: coding shows a change as its changed lines with context" has "$RULES/coding.md" "changed lines with 1-2 lines of context"
-ok "rules: core.md stays within 10,000 bytes (8,747 before A.12, A.13, E.8 and E.9 came from 0.3.0)" [ "$(wc -c <"$RULES/core.md")" -le 10000 ]
+ok "rules: core.md stays within 7,000 bytes (9,997 before it was tightened in 0.4.0)" [ "$(wc -c <"$RULES/core.md")" -le 7000 ]
 ok "rules: coding.md grows by at most 150 bytes (1,592 before)" [ "$(wc -c <"$RULES/coding.md")" -le 1742 ]
 ok "rules: the topic files keep their rule numbers" [ "$(numbered plan) $(numbered design) $(numbered coding) $(numbered research) $(numbered present) $(numbered experiment)" = "11 10 12 16 10 10" ]
 
