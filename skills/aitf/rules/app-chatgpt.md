@@ -1,6 +1,6 @@
-# 앱 전용 문장: ChatGPT Deep Research (app-chatgpt)
+# App-only sentences: ChatGPT Deep Research (app-chatgpt)
 
-이 파일을 쓰면 이 앱만 다른 질문을 받아 다른 앱과 답을 바로 비교할 수 없게 된다. 쓸 때는 판정문에 그 사실을 적는다.
-고치려면 같은 이름의 파일을 ~/.config/aitf/rules/ 또는 ./.aitf/rules/ 에 둔다.
+Using this file gives this app a different question from the other apps, so their answers can no longer be compared directly. When you use it, say so in the verdict.
+To change it, put a file with the same name in ~/.config/aitf/rules/ or ./.aitf/rules/.
 
-방법론, 수식, 데이터 버전, 통계량 산출 과정과 공개 구현을 추적하라. 비교 조건이 맞지 않는 부분을 밝히고 원자료에서 대표 결과를 확인할 수 있는 절차를 제안하라. 수행한 계산과 제안한 계산을 구분하라.
+Trace the methods, formulas, data versions, how the statistics were computed and the public implementations. Point out where the comparison conditions do not match, and propose a procedure to check a representative result from the raw data. Keep the computations you ran apart from those you propose.
