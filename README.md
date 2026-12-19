@@ -133,7 +133,7 @@ You need bash (macOS, Linux; on Windows, WSL or Git Bash) and the official CLIs 
 git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 ```
 
-`install.sh` puts the skill into every CLI it finds on this computer, then shows the connection status and the role table. It deletes nothing; run it again to update.
+`install.sh` puts the skill into every CLI it finds on this computer, then shows the connection status and the role table. To update, run `./AiTF/install.sh --update`: it gets the latest version with `git pull` and installs it. It removes only the command files of older AiTF versions (a file of your own with the same name stays) and never touches your settings. A plugin install is updated through that CLI's plugin manager.
 
 | Where you use it | As a skill (what `install.sh` does) | As a plugin |
 |---|---|---|
@@ -205,7 +205,7 @@ These limits are set with each CLI's own permission features and were checked on
 bash tests/test.sh
 ```
 
-It checks `aitf.sh` and `install.sh` with stub CLIs (154 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
+It checks `aitf.sh` and `install.sh` with stub CLIs (186 checks, no AI is called). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
 
 Checked with the real CLIs (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, and 1.5.29 for the 0.2.2 row):
 

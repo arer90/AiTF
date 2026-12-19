@@ -133,7 +133,7 @@ rules.skeptic = research                # 그 역할이 받을 규칙 주제
 git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 ```
 
-`install.sh`는 이 컴퓨터에서 찾은 CLI마다 스킬을 넣고, 연결 상태와 역할표를 보여 줍니다. 아무것도 지우지 않으며, 다시 실행하면 갱신됩니다.
+`install.sh`는 이 컴퓨터에서 찾은 CLI마다 스킬을 넣고, 연결 상태와 역할표를 보여 줍니다. 갱신하려면 `./AiTF/install.sh --update`를 실행합니다. `git pull`로 최신판을 받은 뒤 그 판을 설치합니다. 예전 AiTF 판의 명령 파일만 지우며(같은 이름이라도 직접 만든 파일은 남김) 설정은 건드리지 않습니다. 플러그인으로 설치했다면 그 CLI의 플러그인 관리자로 갱신합니다.
 
 | 어디서 쓰나 | 스킬로 (`install.sh`가 하는 일) | 플러그인으로 |
 |---|---|---|
@@ -205,7 +205,7 @@ aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶�
 bash tests/test.sh
 ```
 
-가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(154개 항목, AI를 호출하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
+가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(186개 항목, AI를 호출하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
 
 실제 CLI로 확인한 것 (2026-12-11, macOS 27.2.1, bash 3.2.57, Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.28, 0.2.2 줄은 1.5.29):
 

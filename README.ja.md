@@ -133,7 +133,7 @@ rules.skeptic = research                # そのロールが受け取るルー�
 git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 ```
 
-`install.sh` は、このコンピューターで見つけた CLI ごとにスキルを入れ、接続状態とロール表を表示します。何も削除せず、再実行すると更新されます。
+`install.sh` は、このコンピューターで見つけた CLI ごとにスキルを入れ、接続状態とロール表を表示します。更新するには `./AiTF/install.sh --update` を実行します。`git pull` で最新版を取得し、その版をインストールします。削除するのは古い AiTF の版のコマンドファイルだけで(同じ名前でも自分で作ったファイルは残します)、設定には触れません。プラグインとして入れた場合は、その CLI のプラグイン管理で更新します。
 
 | どこで使うか | スキルとして (`install.sh` が行うこと) | プラグインとして |
 |---|---|---|
@@ -205,7 +205,7 @@ aitf.sh pack <フォルダー> [タイトル]  回答を A、B、C に匿名化�
 bash tests/test.sh
 ```
 
-スタブ CLI で `aitf.sh` と `install.sh` を検査します(154 項目、AI は呼び出しません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
+スタブ CLI で `aitf.sh` と `install.sh` を検査します(186 項目、AI は呼び出しません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
 
 実際の CLI で確認したこと (2026-12-11、macOS 27.2.1、bash 3.2.57、Claude Code 2.1.341、Codex CLI 0.175.0、Antigravity CLI 1.5.28、0.2.2 の行は 1.5.29):
 

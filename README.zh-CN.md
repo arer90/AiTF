@@ -133,7 +133,7 @@ rules.skeptic = research                # 该角色接收的规则主题
 git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 ```
 
-`install.sh` 会为本机上找到的每个 CLI 安装技能，并显示连接状态和角色表。它不会删除任何东西，再次运行即可更新。
+`install.sh` 会为本机上找到的每个 CLI 安装技能，并显示连接状态和角色表。要更新，请运行 `./AiTF/install.sh --update`：它用 `git pull` 获取最新版本并安装。它只删除旧版 AiTF 的命令文件（同名但由你自己创建的文件会保留），不会改动你的设置。以插件方式安装的，请用该 CLI 的插件管理器更新。
 
 | 在哪里使用 | 作为技能（`install.sh` 所做的） | 作为插件 |
 |---|---|---|
@@ -205,7 +205,7 @@ aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并�
 bash tests/test.sh
 ```
 
-用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（154 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
+用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（186 项，不调用 AI）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
 
 用真实 CLI 确认的内容（2026-12-11，macOS 27.2.1，bash 3.2.57，Claude Code 2.1.341，Codex CLI 0.175.0，Antigravity CLI 1.5.28，0.2.2 那一行为 1.5.29）：
 
