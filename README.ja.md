@@ -4,6 +4,8 @@
 
 [![test](https://github.com/arer90/AiTF/actions/workflows/test.yml/badge.svg)](https://github.com/arer90/AiTF/actions/workflows/test.yml)
 
+**Hyper Research (Hyper) — 複数の AI による深層調査**
+
 AiTF(AI Task Force)はスキル兼プラグインです。1 つの依頼を、ロールごとに複数の AI に同時に任せます。AI は互いの回答を見ずに答え、そのあと名前を伏せて互いの回答を評価します。最後にリーダーの AI が判定します。
 Claude Code、Codex(ChatGPT)、Antigravity(Gemini)のどれからでも始められます。各社の公式 CLI を、自分の**ログイン**(サブスクリプション)で呼び出します。ローカルモデルと有料 API はオプションです。
 
@@ -11,12 +13,17 @@ Claude Code、Codex(ChatGPT)、Antigravity(Gemini)のどれからでも始めら
 
 | コマンド (Claude Code) | 内容 |
 |---|---|
-| `/hyper_research <テーマ>` / `/hyper` | Hyper Research → 相互評価 → リーダー判定 → プレゼンターのレポート |
+| `/hyper_research <topic>` / `/hyper` | 複数の AI による深層調査 · 独立調査 → 匿名レビュー → 判定 → 報告書 |
 | `/aitf judge <対象>` | 手元の複数の AI と討議・判定:各自の意見 → 相互の評価・反論 → リーダー判定。対象は質問、主張、計画、設計、コード、文書 |
 | `/aitf task <作業>` | ロールを分担して作る:計画 → 実装・調査 → レビュー → 要約 |
-| `/aitf change [変えるもの]` | 設定の変更:ロールの AI・モデル・effort、新しいロール(ローカルモデル、ウェブの Deep Research)、ロールのルールトピック、設定の削除。引数なしで使うと全体の設定:接続済みの AI を確認 → ロールごとの AI・モデル・effort → 接続テスト。初回利用時は自動的に先に実行されます |
+| `/aitf change` | 接続と初期設定 |
+| `/aitf init` | 目標と完了条件を保存・再開 |
+| `/aitf model` | ロール一覧とプロジェクト別のモデル変更 |
+| `/aitf frontier on` · `off` · `status` | 判断指針の切り替えと確認。既定はオフ |
 
-Hyper Research（略称 Hyper）は AiTF 独自の複数 AI による共同調査です。ChatGPT と Gemini の Deep Research、Claude の Research は各サービスで選択します。それだけを依頼しても Hyper は起動しません。
+Hyper は調査と検証を調整します。各社の調査機能を使う場合はサービスを指定してください。AiTF はサイトごとの依頼文を作り、利用者が実行した調査の報告書を待ちます。Deep Research だけを指定しても Hyper は起動しません。
+
+> aitf hyper オフライン文献管理ツールを比較。資料収集には ChatGPT Deep Research、Gemini Deep Research、Claude Research のウェブロールのみを使い、有料 API は使わないでください。
 
 - **ロール**:leader、coder、researcher、presenter に、好きなロールを追加できます。ロールごとに AI、モデル、effort を決めます。
 - **独立した回答と匿名の評価**:最初のラウンドでは、どの AI も他の AI の回答を見ません。その後、回答を A、B、C として匿名で評価し、どの AI も自分の回答は受け取りません。
@@ -34,9 +41,9 @@ Hyper Research（略称 Hyper）は AiTF 独自の複数 AI による共同調�
 git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 ```
 
-あとはコマンドを実行します。例:`/aitf judge <質問>`。初回は先に初期設定が進みます。
+まず `aitf model` で配役を確認し、調査前に `aitf change` で接続を設定します。
 
-呼び出しの形はどのホストでも同じです:`aitf <モード> <依頼>`。`<モード>` は `research`、`judge`、`task`、`change` のいずれかです。
+`aitf <mode> <request>` — `hyper` / `hyper_research` / `research` · `judge` · `task` · `change` · `init` · `model` · `frontier`
 
 | ホスト | 呼び出し方 |
 |---|---|
@@ -46,6 +53,23 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 | Antigravity | `/aitf <モード> <依頼>` |
 
 スキル名を言葉で指定しても呼び出せます:`aitf スキルで judge: <対象>`、`aitf change`、`aitf change leader=claude:sonnet`。表の呼び出しのうち、実際に実行したのは Claude Code の呼び出しだけです。Codex と Antigravity の呼び出しは各ドキュメント([Codex](https://developers.openai.com/codex/skills)、[Antigravity](https://antigravity.google/docs/skills))によるもので、テストではどちらもスキル名を言葉で指定して呼び出しました。
+
+## プロジェクト設定
+
+プロジェクト直下で実行し、SH にスクリプトの絶対パスを指定します。目標は初回のみ保存し、引数なしで読み出します。共有を許可した内容だけを送信してください。
+
+```bash
+SH="/absolute/path/to/AiTF/skills/aitf/scripts/aitf.sh"
+bash "$SH" init "Compare offline citation managers. Require PDF export."
+bash "$SH" init
+bash "$SH" model
+bash "$SH" frontier status
+AITF_FRONTIER=on bash "$SH" rules leader
+```
+
+`bash "$SH" model reviewer codex -` は既存アカウントでプロジェクトのロールを指定します。Frontier は受益者と前例の失敗条件を確認し、異論を残して元に戻せる試行を提案します。
+
+今回のみ · `aitf judge frontier=on この案を評価`
 
 ## 詳細
 
@@ -198,13 +222,13 @@ enc -> out : blue "z"
 
 - **`aitf.sh` と各 CLI の権限設定が強制すること**:呼び出しごとの時間制限(`AITF_TIMEOUT`)、Web のオフ(`AITF_SEARCH=0`)、ピアはファイルを書けず、プロジェクトフォルダーだけを読む(設定とプロバイダーの節の表)、`claude` と `codex` のピアに MCP ツールなし、キー形式の文字列を含むプロンプトは送らない、ファイルの編集は `AITF_WRITE` を指定したときだけ。
 - **指示にすぎず、モデルが破ることがあること**:短い回答(core A.0、A.2、A.11)、プロンプトの OUTPUT 行に書く最大の長さ、ラウンド数の上限(判定モードの追加ラウンド 1 回、作業モードの修正ラウンド 2 回)、`quick`、マークとその色、称賛の禁止(A.10)、`fig` で求める結果の中の図。
-- **ないもの**:プロンプトや回答を自動で短くする、または要約する機能、バイト数やトークン数の上限。回答はそのまま渡します。スキルはホストに、回答をプロンプトに書き写したり要約して入れたりしないよう指示しています。 `aitf.sh run` はロールごとに送信バイト数と受信バイト数を表示します。トークン数は数えません。
+- `AITF_MAX_BYTES` は `run` または `ask` 1 回の入力合計を送信前に制限します。回答の切り詰めや課金トークンの計算は行いません。出力、ツール料金、再試行は対象外です。
 
 ### インストールと初期設定
 
-`install.sh` は、このコンピューターで見つけた CLI ごとにスキルを入れ、接続状態とロール表を表示します。更新するには `./AiTF/install.sh --update` を実行します。`git pull` で最新版を取得し、その版をインストールします。削除するのは古い AiTF の版のコマンドファイルだけで(同じ名前でも自分で作ったファイルは残します)、設定には触れません。プラグインとして入れた場合は、その CLI のプラグイン管理で更新します。
+Git で取得した場合は `./AiTF/install.sh --update` で `git pull --ff-only` 後に再インストールします。ZIP は再取得し、Codex プラグインは管理画面で更新します。リポジトリの変更だけでは導入済みのコピーは更新されません。
 
-インストール時に旧調査コマンドと既存のコマンドファイルを保持し、Codex スキルとプラグインキャッシュが共存すると警告します。
+旧調査ショートカットは保持します。廃止した AiTF コマンドを整理し、Codex の重複導入を警告します。
 
 | どこで使うか | スキルとして (`install.sh` が行うこと) | プラグインとして |
 |---|---|---|
@@ -225,27 +249,41 @@ enc -> out : blue "z"
 2. **ロールとモデル**:リーダー、コーダー、リサーチャー、プレゼンターをどの AI のどのモデルと effort で担当させるかを 1 つずつ尋ねて保存します(`aitf.sh set`)。ロールを追加することもできます。
 3. **接続テスト**:設定ごとに短い呼び出しを 1 回ずつ送って応答を確認します(`aitf.sh ping`)。失敗した場合は理由を表示します。
 
-設定は `~/.config/aitf/roles.conf` の 1 か所に保存され、3 つのホストが同じファイルを読みます。そのため、一度行うだけで済みます。
+全ホストで既定値を共有し、プロジェクト設定を優先します。
+
+| `aitf` | 保存先 |
+|---|---|
+| `change` · `aitf.sh set` | `~/.config/aitf/roles.conf` |
+| `model` | `.aitf/roles.conf` |
+| `init` | `.aitf/goal.md` |
+| `frontier` | `.aitf/frontier` |
 
 ### スクリプト
 
 ```text
 aitf.sh detect                        CLI のインストールとログイン状態
 aitf.sh roles [フォルダー]            ロールの割り当て表
+aitf.sh init ["goal"]
+aitf.sh model [role provider [model] [effort]]
+aitf.sh frontier on|off|status
+aitf.sh preview <dir> [role ...]
+aitf.sh reuse <dir> <role>
+aitf.sh cite <file> <identifier> <passage>
+aitf.sh unset <role>|rules.<role>
 aitf.sh set <ロール> <プロバイダー> [モデル] [effort]  自分の設定でロールを変更 (すべてのプロジェクト)
 aitf.sh set rules.<ロール> <トピック> ...  そのロールが受け取るルールのトピックを変更
 aitf.sh ping [ロール ...]             接続テスト:設定ごとに短い呼び出しを 1 回
 aitf.sh ping --quiz [ロール ...]      正解が決まった 10 問を設定ごとに送り、コードで採点
 aitf.sh rules <ロール> [フォルダー]   そのロールが受け取るルール
 aitf.sh ask <ロール> <質問ファイル> <回答ファイル>  1 回呼び出す
-aitf.sh run <フォルダー>              フォルダーの <ロール>.prompt.md を同時に呼び出す
+aitf.sh run <フォルダー> [role ...]              フォルダーの <ロール>.prompt.md を同時に呼び出す
 aitf.sh pack <フォルダー> [タイトル]  回答を A、B、C に匿名化してまとめる
 aitf.sh fig <実行フォルダー>          実行の過程を記録から Mermaid の図にする
 aitf.sh figbrief                      実行の最後の文書に入れる図の指示:ジャーナル図または Mermaid
 aitf.sh render <文書>                 文書の aitf-fig ブロックを PDF、SVG、PNG の図にする
 ```
 
-`run` はロールごとに 1 行を出力します:`ok`、`FAILED` または `LIMIT`、プロバイダー・モデル・effort、送信バイト数と受信バイト数。失敗した場合は、ログのパスと、CLI のログで error、limit、denied、timed out を含む最後の行(なければ最後の行)を表示します。`LIMIT` は CLI が利用上限またはレート制限(rate limit)に達したと報告したことを示し、CLI がリセット時刻を出力していれば、その行に時刻が出ます。ログのプロンプトの行は数えません(codex はプロンプトをログに書くため)。`LIMIT` が出ると、ホストが尋ねます:届いた回答だけで進めるか、同じプロンプトと時間制限でそのロールを別の AI に任せるか、リセットを待って `pack` の前にそのロールをもう一度呼ぶか。
+ウェブロールは報告書を保存するまで `WAITING` です。 `run` はロールごとに 1 行を出力します:`ok`、`WAITING`, `FAILED` または `LIMIT`、プロバイダー・モデル・effort、送信バイト数と受信バイト数。失敗した場合は、ログのパスと、CLI のログで error、limit、denied、timed out を含む最後の行(なければ最後の行)を表示します。`LIMIT` は CLI が利用上限またはレート制限(rate limit)に達したと報告したことを示し、CLI がリセット時刻を出力していれば、その行に時刻が出ます。ログのプロンプトの行は数えません(codex はプロンプトをログに書くため)。`LIMIT` が出ると、ホストが尋ねます:届いた回答だけで進めるか、同じプロンプトと時間制限でそのロールを別の AI に任せるか、リセットを待って `pack` の前にそのロールをもう一度呼ぶか。
 
 `ping --quiz` は設定ひとつの最低限のテストです。正解が決まった 10 問を、ルールなし・検索オフ・呼び出しごとの空のフォルダーで、1 回の呼び出しで送ります。回答の各行をまるごとコードで採点し(正解、不正解、欠落、形式の誤り:正しい値に引用符・太字・大文字小文字の違い・問題の順序と違う位置)、件数をシステム・CLI のバージョン・設定・制限時間とともに表示します。10 問すべてが正解で、ほかの行がないときだけ `ok` です。件数はそのコンピューターとその設定でだけ成り立ち、順位は付けません。ほかのコマンドはクイズのファイルを読まず、有料の設定は飛ばします。
 
@@ -256,6 +294,9 @@ aitf.sh render <文書>                 文書の aitf-fig ブロックを PDF�
 | 環境変数 | 意味 |
 |---|---|
 | `AITF_TIMEOUT` | 呼び出しごとの制限時間(秒)。デフォルト 1200 |
+| `AITF_FRONTIER` | `on` / `off` · 今回のみ `.aitf/frontier` より優先 |
+| `AITF_MAX_BYTES` | 正の整数でバイト上限を指定。同じロールで先に `preview` を実行。 |
+| `AITF_REVIEW` | `all` / `ring` · 既定は全員。ring は回答ごとに 1 人を割り当てます。 |
 | `AITF_SEARCH=0` | Web をオフにする:Codex の Web 検索と Claude ピアの Web ツール。Antigravity の Web 検索はオンのまま。デフォルトはオン |
 | `AITF_WRITE="coder"` | そのロールがプロジェクトフォルダーのファイルを直接修正できるようにする。Codex のみ対応、デフォルトは読み取り専用 |
 | `AITF_READ=all` | Codex ピアがプロジェクトフォルダーの外のファイルも読み、システムフォルダーの外にインストールされたツールも実行できるようにする(Codex の従来の読み取り専用サンドボックス)。デフォルトはプロジェクトフォルダーとシステムフォルダーまで |
@@ -331,7 +372,7 @@ ChatGPT の Chat で + → Deep research を選択します。表示されなけ
 bash tests/test.sh
 ```
 
-スタブ CLI で `aitf.sh` と `install.sh` を検査します(416 項目、AI は呼び出しません。matplotlib が必要な 41 項目は Python 3 に matplotlib があるときだけ実行され、GitHub Actions のワークフローは matplotlib をインストールしません)。配布ファイルにメールアドレス、ホームフォルダーのパス、UUID、API キー形式の文字列がないかも検査します。GitHub Actions が push と PR ごとに macOS、Linux、Windows(Git Bash)でこのテストを、Linux で shellcheck を実行します。
+オフラインテストは模擬 CLI を使います。対象のコミットと結果、対象外の項目は下記の資料を参照してください。
 
 実際の AI 呼び出しは macOS で試しました。何をどのバージョンで実行し、どんな結果だったか、何を確認していないかは [REFERENCE](REFERENCE.ja.md) にあります。
 

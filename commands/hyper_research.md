@@ -1,5 +1,5 @@
 ---
-description: "AiTF Hyper Research: leader, researcher, coder and presenter, with cross-evaluation and a leader verdict"
+description: "AiTF Hyper Research (Multi-AI Deep Research): leader, researcher, coder and presenter, with cross-evaluation and a leader verdict"
 argument-hint: "<topic> [role=provider:model:effort ...] [-codex] [-agy] [quick] [fig] [+file <path>]"
 disable-model-invocation: true
 ---

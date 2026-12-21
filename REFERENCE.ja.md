@@ -4,6 +4,24 @@
 
 [README](README.ja.md) の出典と実測の記録です。
 
+## 複数の AI による深層調査 · 現在の動作
+
+[main · 8f703b3](https://github.com/arer90/AiTF/commit/8f703b3921e457b741979aba0e4c90049e047bb6) · [CI](https://github.com/arer90/AiTF/actions/runs/50798208251) · [Hyper Research](skills/aitf/modes/research.md) · [Frontier](skills/aitf/modes/frontier.md) · [init / model](skills/aitf/modes/controls.md)
+
+ローカルの macOS では 444 件が合格し、matplotlib がないため描画 41 件を除外しました。macOS、Ubuntu、Windows の CI は合格。ウェブは WAITING まで確認し、実際の調査品質や料金は測定していません。
+
+既存ラウンドで送信前に入力を確認し、run または ask にも同じ上限を指定します。全員がレビュー可能な場合のみ ring を使います。リーダーには全回答が残りますが、検証回数が減るため重要な判断では全員で確認してください。
+
+```bash
+SH="/absolute/path/to/AiTF/skills/aitf/scripts/aitf.sh"
+AITF_MAX_BYTES=40000 bash "$SH" preview .aitf/demo/r1
+AITF_REVIEW=ring bash "$SH" pack .aitf/demo/r1
+bash "$SH" reuse .aitf/demo/r1 reviewer
+bash "$SH" cite source.txt "10.1234/example" "exact passage"
+```
+
+完了したラウンドと例示用テキストを想定しています。pack はレビュー資料を再生成します。reuse は過去の入力を再構築して保存版と比較します。今回の目標、モデル、日付、根拠は別途確認します。cite は識別子と一節の存在だけを調べます。原典と主張の対応が未確認なら保留します。
+
 ## 設計の根拠
 
 | 設計 | 根拠 |

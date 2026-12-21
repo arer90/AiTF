@@ -4,6 +4,24 @@
 
 Sources and test records for the [README](README.md).
 
+## Multi-AI Deep Research · Current behavior
+
+[main · 8f703b3](https://github.com/arer90/AiTF/commit/8f703b3921e457b741979aba0e4c90049e047bb6) · [CI](https://github.com/arer90/AiTF/actions/runs/50798208251) · [Hyper Research](skills/aitf/modes/research.md) · [Frontier](skills/aitf/modes/frontier.md) · [init / model](skills/aitf/modes/controls.md)
+
+Local macOS tests passed 444 checks and skipped 41 rendering checks without matplotlib. CI passed on macOS, Ubuntu and Windows. Web handoffs were tested through WAITING. Live research quality and billing were not measured.
+
+For an existing round, preview the assembled input before dispatch. Set the same limit on run or ask. Use ring only when every author can review. It keeps all answers for the leader but reduces independent checks. For high-stakes work keep full review.
+
+```bash
+SH="/absolute/path/to/AiTF/skills/aitf/scripts/aitf.sh"
+AITF_MAX_BYTES=40000 bash "$SH" preview .aitf/demo/r1
+AITF_REVIEW=ring bash "$SH" pack .aitf/demo/r1
+bash "$SH" reuse .aitf/demo/r1 reviewer
+bash "$SH" cite source.txt "10.1234/example" "exact passage"
+```
+
+Examples assume a completed demo round and a local text fixture. Pack regenerates review files. Reuse compares the rebuilt old input with its saved copy. Recheck the current goal, model, dates and evidence. Cite checks literal identifier and passage presence only. Verify identity and claim support against the original or hold the claim.
+
 ## Design rationale
 
 | Design | Evidence |

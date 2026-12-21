@@ -4,6 +4,8 @@
 
 [![test](https://github.com/arer90/AiTF/actions/workflows/test.yml/badge.svg)](https://github.com/arer90/AiTF/actions/workflows/test.yml)
 
+**Hyper Research (Hyper) — 다중 AI 심층 연구**
+
 AiTF(AI Task Force)는 스킬이자 플러그인입니다. 요청 하나를 여러 AI에 역할별로 동시에 맡깁니다. AI들은 서로의 답을 보지 않고 답한 뒤, 이름을 가린 채 서로의 답을 평가합니다. 마지막에 리더 AI가 판정합니다.
 Claude Code, Codex(ChatGPT), Antigravity(Gemini) 어디서든 시작할 수 있습니다. 각 회사의 공식 CLI를 내 **로그인**(구독)으로 부릅니다. 로컬 모델과 유료 API는 선택 사항입니다.
 
@@ -11,12 +13,17 @@ Claude Code, Codex(ChatGPT), Antigravity(Gemini) 어디서든 시작할 수 있�
 
 | 명령 (Claude Code) | 하는 일 |
 |---|---|
-| `/hyper_research <주제>` / `/hyper` | Hyper Research → 교차 평가 → 리더 판정 → 발표자 보고서 |
+| `/hyper_research <topic>` / `/hyper` | 다중 AI 심층 연구 · 독립 조사 → 익명 교차 검토 → 판정 → 보고서 |
 | `/aitf judge <대상>` | 가진 AI들과 토의·판정: 각자 의견 → 서로 평가·반박 → 리더 판정. 대상은 질문, 주장, 계획, 설계, 코드, 문서 |
 | `/aitf task <작업>` | 역할을 나눠 만들기: 계획 → 구현·조사 → 검토 → 요약 |
-| `/aitf change [바꿀 것]` | 설정 바꾸기: 역할의 AI·모델·effort, 새 역할(로컬 모델, 웹 심층 리서치), 역할의 규칙 주제, 설정 지우기. 인자 없이 쓰면 전체 설정: 연결된 AI 확인 → 역할별 AI·모델·effort → 연결 시험. 처음 쓸 때는 자동으로 먼저 진행합니다 |
+| `/aitf change` | 연결 및 기본 설정 |
+| `/aitf init` | 프로젝트 목표와 완료 기준 저장 또는 이어가기 |
+| `/aitf model` | 역할 목록 확인 및 프로젝트별 모델 변경 |
+| `/aitf frontier on` · `off` · `status` | 판단 지침 켜기·끄기·상태 확인, 기본 OFF |
 
-Hyper Research(약칭 Hyper)는 AiTF의 다중 AI 협업 기능입니다. 심층 리서치(Deep Research)는 ChatGPT·Gemini에서, Research는 Claude에서 선택하는 기능입니다. 해당 기능만 요청하면 Hyper를 시작하지 않습니다.
+Hyper는 조사와 검토를 조율합니다. 각 서비스의 전문 심층 리서치를 쓰려면 아래처럼 서비스를 지정하세요. AiTF는 사이트별 요청문을 준비하고 사용자가 직접 실행한 보고서를 기다립니다. 심층 리서치만 요청하면 Hyper가 시작되지 않습니다.
+
+> aitf hyper 오프라인 문헌 관리 도구를 비교해 줘. 자료 수집은 ChatGPT Deep Research, Gemini Deep Research, Claude Research의 웹 역할만 사용하고 유료 API는 제외해 줘.
 
 - **역할**: leader, coder, researcher, presenter에 원하는 역할을 더할 수 있습니다. 역할마다 AI, 모델, effort를 따로 정합니다.
 - **독립 답변과 익명 평가**: 첫 라운드에서는 어느 AI도 다른 AI의 답을 보지 않습니다. 그다음 답을 A, B, C로 익명화해 평가하고, 어느 AI도 자기 답은 받지 않습니다.
@@ -34,9 +41,9 @@ Hyper Research(약칭 Hyper)는 AiTF의 다중 AI 협업 기능입니다. 심층
 git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 ```
 
-그다음 명령을 실행합니다. 예: `/aitf judge <질문>`. 처음 쓸 때는 설정이 먼저 진행됩니다.
+먼저 `aitf model`로 역할을 확인하고 첫 연구 전에 `aitf change`로 연결을 설정하세요.
 
-호출 형식은 어느 호스트에서나 같습니다: `aitf <모드> <요청>`. `<모드>`는 `research`, `judge`, `task`, `change` 중 하나입니다.
+`aitf <mode> <request>` — `hyper` / `hyper_research` / `research` · `judge` · `task` · `change` · `init` · `model` · `frontier`
 
 | 호스트 | 부르는 방법 |
 |---|---|
@@ -46,6 +53,23 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 | Antigravity | `/aitf <모드> <요청>` |
 
 스킬 이름을 말로 불러도 됩니다: `aitf 스킬로 judge: <대상>`, `aitf change`, `aitf change leader=claude:sonnet`. 표의 호출 가운데 실제로 실행한 것은 Claude Code 호출뿐입니다. Codex와 Antigravity 호출은 각 문서([Codex](https://developers.openai.com/codex/skills), [Antigravity](https://antigravity.google/docs/skills)) 기준이고, 시험에서는 두 호스트 모두 스킬 이름을 말로 불렀습니다.
+
+## 프로젝트 설정
+
+프로젝트 루트에서 실행하세요. SH에는 실제 스크립트의 절대 경로를 넣습니다. 첫 명령은 목표를 한 번만 저장하고 인자 없이 실행하면 다시 읽습니다. 공유를 승인한 내용만 요청문에 넣으세요.
+
+```bash
+SH="/absolute/path/to/AiTF/skills/aitf/scripts/aitf.sh"
+bash "$SH" init "Compare offline citation managers. Require PDF export."
+bash "$SH" init
+bash "$SH" model
+bash "$SH" frontier status
+AITF_FRONTIER=on bash "$SH" rules leader
+```
+
+`bash "$SH" model reviewer codex -`는 기존 계정으로 프로젝트 역할을 지정합니다. Frontier는 사용자 편익과 선례의 실패 조건을 살피고 반론을 보존하며 되돌릴 수 있는 소규모 검증을 제안합니다.
+
+이번 요청만 적용 · `aitf judge frontier=on 이 계획을 검토해 줘`
 
 ## 자세한 설명
 
@@ -198,13 +222,13 @@ enc -> out : blue "z"
 
 - **`aitf.sh`와 각 CLI의 권한 설정이 강제하는 것**: 호출당 시간 제한(`AITF_TIMEOUT`), 웹 끄기(`AITF_SEARCH=0`), 피어는 파일을 쓰지 못하고 프로젝트 폴더만 읽음(설정과 제공자 절의 표), `claude`·`codex` 피어에 MCP 도구 없음, 키 모양 문자열이 든 프롬프트는 보내지 않음, 파일 수정은 `AITF_WRITE`를 줄 때만.
 - **지시일 뿐이라 모델이 어길 수 있는 것**: 짧은 답(core A.0, A.2, A.11), 프롬프트의 OUTPUT 줄에 적는 최대 길이, 라운드 수 제한(판정 모드의 추가 라운드 1회, 작업 모드의 수정 라운드 2회), `quick`, 표시와 그 색, 칭찬 금지(A.10), `fig`로 요청하는 결과물 안의 그림.
-- **없는 것**: 프롬프트와 답을 자동으로 줄이거나 요약하는 기능, 바이트·토큰 상한. 답은 통째로 넘깁니다. 스킬은 호스트에게 답을 프롬프트에 다시 쓰거나 요약해 넣지 말라고 지시합니다. `aitf.sh run`은 역할별로 보낸 바이트와 받은 바이트를 보여 주고, 토큰은 세지 않습니다.
+- `AITF_MAX_BYTES`는 `run` 또는 `ask` 한 번에 보낼 입력의 합계를 전송 전에 제한합니다. 답변을 자르거나 청구 토큰을 계산하지 않으며 출력·도구 비용·재시도는 제한하지 않습니다.
 
 ### 설치와 첫 설정
 
-`install.sh`는 이 컴퓨터에서 찾은 CLI마다 스킬을 넣고, 연결 상태와 역할표를 보여 줍니다. 갱신하려면 `./AiTF/install.sh --update`를 실행합니다. `git pull`로 최신판을 받은 뒤 그 판을 설치합니다. 예전 AiTF 판의 명령 파일만 지우며(같은 이름이라도 직접 만든 파일은 남김) 설정은 건드리지 않습니다. 플러그인으로 설치했다면 그 CLI의 플러그인 관리자로 갱신합니다.
+Git으로 복제했다면 `./AiTF/install.sh --update`가 `git pull --ff-only` 후 재설치합니다. ZIP은 다시 내려받으세요. Codex 플러그인은 플러그인 관리자에서 별도로 갱신합니다. GitHub 변경만으로 설치본이 바뀌지는 않습니다.
 
-설치 시 이전 연구 단축 명령과 기존 명령 파일을 보존하고 Codex 스킬과 플러그인 캐시가 공존하면 경고합니다.
+기존 연구 단축 명령은 유지합니다. 설치 프로그램은 폐기된 AiTF 명령을 정리할 수 있으며 Codex 중복 설치를 경고합니다.
 
 | 어디서 쓰나 | 스킬로 (`install.sh`가 하는 일) | 플러그인으로 |
 |---|---|---|
@@ -225,27 +249,41 @@ enc -> out : blue "z"
 2. **역할과 모델**: 리더, 코딩, 조사, 발표를 어느 AI의 어떤 모델과 effort로 할지 하나씩 묻고 저장합니다(`aitf.sh set`). 역할을 더 만들 수도 있습니다.
 3. **연결 시험**: 설정마다 짧은 호출을 한 번씩 보내 응답을 확인합니다(`aitf.sh ping`). 실패하면 이유를 보여 줍니다.
 
-설정은 `~/.config/aitf/roles.conf` 한 곳에 저장되고 세 호스트가 같은 파일을 읽습니다. 그래서 한 번만 하면 됩니다.
+세 호스트가 사용자 기본값을 공유하며 프로젝트 설정이 우선합니다.
+
+| `aitf` | 저장 경로 |
+|---|---|
+| `change` · `aitf.sh set` | `~/.config/aitf/roles.conf` |
+| `model` | `.aitf/roles.conf` |
+| `init` | `.aitf/goal.md` |
+| `frontier` | `.aitf/frontier` |
 
 ### 스크립트
 
 ```text
 aitf.sh detect                        CLI 설치와 로그인 상태
 aitf.sh roles [폴더]                   역할 배정표
+aitf.sh init ["goal"]
+aitf.sh model [role provider [model] [effort]]
+aitf.sh frontier on|off|status
+aitf.sh preview <dir> [role ...]
+aitf.sh reuse <dir> <role>
+aitf.sh cite <file> <identifier> <passage>
+aitf.sh unset <role>|rules.<role>
 aitf.sh set <역할> <제공자> [모델] [effort]   내 설정에서 역할 바꾸기 (모든 프로젝트)
 aitf.sh set rules.<역할> <주제> ...     그 역할이 받을 규칙 주제 바꾸기
 aitf.sh ping [역할 ...]                연결 시험: 설정마다 짧은 호출 한 번
 aitf.sh ping --quiz [역할 ...]         정답이 정해진 문제 10개를 설정마다 보내 코드로 채점
 aitf.sh rules <역할> [폴더]             그 역할이 받는 규칙
 aitf.sh ask <역할> <질문 파일> <답 파일>  한 번 호출
-aitf.sh run <폴더>                     폴더의 <역할>.prompt.md를 동시에 호출
+aitf.sh run <폴더> [role ...]                     폴더의 <역할>.prompt.md를 동시에 호출
 aitf.sh pack <폴더> [제목]              답을 A, B, C로 익명화해 묶음
 aitf.sh fig <실행 폴더>                 실행 과정을 기록에서 Mermaid 그림으로 그림
 aitf.sh figbrief                      실행의 마지막 문서에 넣을 그림 지시: 저널 그림 또는 Mermaid
 aitf.sh render <문서>             문서의 aitf-fig 블록을 PDF, SVG, PNG로 그림
 ```
 
-`run`은 역할마다 한 줄을 냅니다: `ok`, `FAILED` 또는 `LIMIT`, 제공자·모델·effort, 보낸 바이트와 받은 바이트. 실패하면 로그 경로와, CLI 로그에서 error, limit, denied, timed out이 든 마지막 줄(없으면 마지막 줄)을 보여 줍니다. `LIMIT`은 CLI가 사용 한도나 요청 한도(rate limit)에 걸렸다고 알린 경우이며, CLI가 재설정 시각을 적었으면 그 줄에 시각이 보입니다. 로그의 프롬프트 줄은 세지 않습니다(codex는 프롬프트를 로그에 적음). `LIMIT`이 나오면 호스트가 묻습니다: 받은 답만으로 진행할지, 같은 프롬프트와 시간 제한으로 그 역할을 다른 AI에게 맡길지, 재설정을 기다렸다가 `pack` 전에 그 역할을 다시 부를지.
+웹 역할은 보고서를 저장할 때까지 `WAITING`으로 표시됩니다. `run`은 역할마다 한 줄을 냅니다: `ok`, `WAITING`, `FAILED` 또는 `LIMIT`, 제공자·모델·effort, 보낸 바이트와 받은 바이트. 실패하면 로그 경로와, CLI 로그에서 error, limit, denied, timed out이 든 마지막 줄(없으면 마지막 줄)을 보여 줍니다. `LIMIT`은 CLI가 사용 한도나 요청 한도(rate limit)에 걸렸다고 알린 경우이며, CLI가 재설정 시각을 적었으면 그 줄에 시각이 보입니다. 로그의 프롬프트 줄은 세지 않습니다(codex는 프롬프트를 로그에 적음). `LIMIT`이 나오면 호스트가 묻습니다: 받은 답만으로 진행할지, 같은 프롬프트와 시간 제한으로 그 역할을 다른 AI에게 맡길지, 재설정을 기다렸다가 `pack` 전에 그 역할을 다시 부를지.
 
 `ping --quiz`는 설정 하나의 최저선 시험입니다. 정답이 정해진 문제 10개를 규칙 없이, 검색을 끄고, 호출마다 따로 둔 빈 폴더에서 한 번의 호출로 보냅니다. 답의 줄마다 통째로 코드가 채점하고(맞음, 틀림, 빠짐, 형식 오류: 맞는 값에 따옴표·굵은 글씨·다른 대소문자·문제 순서와 다른 자리), 개수를 시스템·CLI 버전·설정·제한 시간과 함께 보여 줍니다. 10개가 모두 맞고 다른 줄이 없을 때만 `ok`입니다. 개수는 그 컴퓨터와 그 설정에서만 맞고, 순위를 매기지 않습니다. 다른 명령은 퀴즈 파일을 읽지 않고, 유료 설정은 건너뜁니다.
 
@@ -256,6 +294,9 @@ aitf.sh render <문서>             문서의 aitf-fig 블록을 PDF, SVG, PNG�
 | 환경 변수 | 뜻 |
 |---|---|
 | `AITF_TIMEOUT` | 호출당 제한 시간(초). 기본 1200 |
+| `AITF_FRONTIER` | `on` / `off` · 한 명령에서만 `.aitf/frontier`보다 우선 |
+| `AITF_MAX_BYTES` | 양의 정수 바이트 상한. 같은 역할로 `preview`를 먼저 실행하세요. |
+| `AITF_REVIEW` | `all` / `ring` · 기본 전체 검토. ring은 답변당 검토자 한 명을 배정합니다. |
 | `AITF_SEARCH=0` | 웹 끄기: Codex의 웹 검색과 Claude 피어의 웹 도구. Antigravity의 웹 검색은 그대로 켜져 있음. 기본은 켜짐 |
 | `AITF_WRITE="coder"` | 그 역할이 프로젝트 폴더의 파일을 직접 고치게 함. Codex만 지원, 기본은 읽기 전용 |
 | `AITF_READ=all` | Codex 피어가 프로젝트 폴더 밖의 파일도 읽고 시스템 폴더 밖에 설치된 도구도 실행하게 함(Codex의 예전 읽기 전용 샌드박스). 기본은 프로젝트 폴더와 시스템 폴더까지만 |
@@ -331,7 +372,7 @@ ChatGPT의 Chat에서 + → 심층 리서치를 선택합니다. 안 보이면 I
 bash tests/test.sh
 ```
 
-가짜 CLI로 `aitf.sh`와 `install.sh`를 검사합니다(416개 항목, AI를 호출하지 않음. matplotlib이 필요한 41개 항목은 Python 3에 matplotlib이 있을 때만 실행되며, GitHub Actions 워크플로는 matplotlib을 설치하지 않음). 배포 파일에 이메일 주소, 홈 폴더 경로, UUID, API 키 형태의 문자열이 없는지도 검사합니다. GitHub Actions가 push와 PR마다 macOS, Linux, Windows(Git Bash)에서 이 테스트를, Linux에서 shellcheck를 실행합니다.
+오프라인 테스트는 모의 CLI로 실행합니다. 검증한 커밋과 통과·제외 항목은 아래 참고 문서에 기록했습니다.
 
 실제 AI 호출은 macOS에서 시험했습니다. 무엇을 어떤 버전으로 실행해 어떤 결과가 나왔는지, 무엇을 확인하지 않았는지는 [REFERENCE](REFERENCE.ko.md)에 있습니다.
 
