@@ -35,6 +35,8 @@ The same sections and the same rules as in `judge.md`, including what to do when
 - Check the evaluations too: a critique counts only if its evidence holds.
 - **What would change it**: the condition or observation under which the conclusion flips, and the next check with its switching rule. Give each result its status (core A.12).
 
+Before reporting, record each decision-critical citation in the verdict with identifier, source version, location, claim and support status. Verify the identifier against the original record, then check the passage in context, including conflicting results. For a local plain-text original, `aitf.sh cite <file> <identifier> <passage>` checks literal presence only. An identifier in the bibliography or matching words alone cannot establish support. Hold unverifiable claims and exclude them from established findings. Carry the agreed goal, constraints and acceptance results into the verdict.
+
 ## Report (presenter): `<run-dir>/report.md`
 
 Send `r3-report/presenter.prompt.md` with `@include ../verdict.md`. TASK: write the report for the stated reader in the user's language, from the verdict only. Then check the answer against `verdict.md`: every claim and number must match, and anything else is fixed or struck. Save the checked text as `report.md`.

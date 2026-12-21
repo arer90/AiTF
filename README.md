@@ -62,6 +62,27 @@ bash "$SH" frontier off
 AITF_FRONTIER=on bash "$SH" rules leader
 ```
 
+## Project controls and input costs
+
+In chat use `aitf init` to record or resume a goal and `aitf model` to inspect project roles. For terminal use set SH as above and run from the project root. These examples use an existing round.
+
+```bash
+bash "$SH" init "Compare options under the stated budget. Include evidence and remaining risks."
+bash "$SH" init
+bash "$SH" model
+bash "$SH" model reviewer codex -
+bash "$SH" preview .aitf/demo/r1
+AITF_MAX_BYTES=40000 bash "$SH" preview .aitf/demo/r1
+AITF_REVIEW=ring bash "$SH" pack .aitf/demo/r1
+bash "$SH" reuse .aitf/demo/r1 reviewer
+bash "$SH" cite source.txt "DOI or PMID" "exact passage"
+```
+
+- Init creates .aitf/goal.md once. Keep private details out of shared prompts. A project model override uses the existing CLI account.
+- Preview counts assembled input bytes including rules and files without contacting a provider. Apply the same AITF_MAX_BYTES to run or ask to block oversized inputs before dispatch. Each command has its own limit. Output, tools, retries, service wrappers and billing are outside this limit. Bytes are not tokens.
+- Full review is the default. Ring assigns one peer per answer and keeps the full leader packet. Use it only when every author can review. Retain full review for high-stakes work.
+- Reuse checks input equality only. Revalidate dates, sources and model changes. Cite checks an identifier and single-line passage in a local text file. Read the original before attributing support.
+
 ## Details
 
 ### Roles

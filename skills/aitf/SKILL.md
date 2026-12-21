@@ -1,7 +1,7 @@
 ---
 name: aitf
-description: AiTF (AI Task Force), a multi-AI task force. Gives Claude, Codex (ChatGPT), Antigravity (Gemini) and optional local or API models the roles leader, coder, researcher and presenter, runs them in parallel through their own login-based CLIs, has them evaluate each other's answers without names, and ends with one leader verdict. Use for explicit Hyper Research, Hyper or hyper_research commands, and when the user calls aitf: aitf judge (several AIs judge a question, claim, plan, design or piece of work), aitf task (role-split work), aitf change (setup and any setting), aitf frontier (project decision guidance).
-argument-hint: "[hyper|hyper_research|research|judge|task|change|frontier] <request> [role=provider:model:effort ...] [-codex] [-agy] [-claude] [quick] [fig] [+file <path>]"
+description: AiTF coordinates Claude Code, Codex and Antigravity. Use for explicit Hyper Research, Hyper, hyper_research or aitf research, judge, task, init, model, frontier and change requests.
+argument-hint: "[hyper|hyper_research|research|judge|task|init|model|change|frontier] <request> [role=provider:model:effort ...] [-codex] [-agy] [-claude] [quick] [fig] [+file <path>]"
 ---
 
 # AiTF
@@ -12,6 +12,9 @@ You are the **host**: the AI the user is talking to. You conduct the run. The ot
 
 **Frontier** (default off). Before setup, handle standalone `aitf frontier on|off|status` with `aitf.sh frontier on|off|status` from the project root and stop. Persist only explicit project choices.
 For `frontier=on|off` on a task, judge or Hyper request, prefix every `rules`, `run` and `ask` command for that request with `AITF_FRONTIER=on` or `AITF_FRONTIER=off`. Never export it. Refresh your role rules on each new request. The script includes the guidance only when enabled.
+
+Before setup, handle `aitf init` and `aitf model` via `modes/controls.md` and stop. Also read it for budget, ring review or reuse requests. Apply Frontier overrides to preview and reuse too.
+If .aitf/goal.md exists, reconcile it with the current request. Share only approved constraints and success criteria in GOAL. Check each against the verdict and final output. Flag unmet or untested criteria.
 
 ## 1. Roles
 
@@ -64,15 +67,6 @@ Answer in the user's language: the conclusion first, then where the files are, a
 
 **Marks.** Every distinct AI in the run (provider and model, local and API ones included) gets one colour mark, always written next to its name, never instead of it: claude 🟠, codex 🟢, agy 🔵, ollama ⚪, gdr 🟣; a web role and a second model of a provider already marked takes the next free one of 🟡 🔴 🟤 ⚫ 🟦 🟩 🟧. Use marks only in `verdict.md`, `report.md` and your answer, after the labels are opened: never in a prompt or a pack, where they would break the anonymity.
 
-## Providers
-
-| Name | Access | Runs | Notes |
-|---|---|---|---|
-| `claude` | login | `claude -p` | file tools (project directory only) and web tools; `AITF_SEARCH=0` removes the web tools. Reads only the user's settings: a project's `.claude` settings and hooks, `CLAUDE.md`, rules, skills and subagents do not reach it, so bring the project instructions it needs in with `@include` |
-| `codex` | login | `codex exec` (read-only permission profile) | web search on; `AITF_SEARCH=0` turns it off. Runs without the user's `config.toml`, plugins and apps, so it has no MCP tools; a role with no model gets Codex's default model, and a role with no effort is sent without one (the effort in `config.toml` is not used). Its commands read the project directory and system folders only, and run only system tools and Codex's own |
-| `agy` | login | `agy --print --sandbox` | Antigravity CLI (Gemini): web search but no page fetch, no commands, no file writes |
-| `ollama` | local, or paid (`cloud` tag) | `ollama run <model>` | any local model, for example `local = ollama deepseek-r1:14b`. A model tagged `cloud` (`deepseek-v4-pro:cloud`, `gpt-oss:120b-cloud`) runs on ollama.com after `ollama signin`: the prompt goes there and the use is billed to that account. `aitf.sh roles` lists it under `paid:` and `ping` does not call it |
-| `gdr` | paid API | Gemini Deep Research through `gemini-api` | Google estimates about USD 1-3 per task: state the cost and get a yes every time |
-| `web` | the user's subscription, in a browser | nothing: the user runs it | `<role> = web chatgpt\|gemini\|claude <model>`: the deep research of the app's website. `aitf.sh run` prints `WAITING` and the steps; the role is `ok` once the user saves the report as `<role>.answer.md` (see `modes/research.md`) |
+Read `modes/providers.md` for provider setup, tool availability, paid routes or unfamiliar providers. Do not assume a peer inherits host tools or settings.
 
 `AITF_TIMEOUT` is seconds per call (default 1200). Never drive a chat website through a browser yourself to type the prompt or pull the output: the user does that part, because messages sent there act in the user's account, which the CLIs above do not do.

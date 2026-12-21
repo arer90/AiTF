@@ -122,6 +122,46 @@ ok "restore original rules" cmp baseline disabled
 cd "$T/proj" || exit 1
 # Frontier end
 
+# Efficiency
+unset AITF_MAX_BYTES AITF_REVIEW
+mkdir "$T/efficient"
+cd "$T/efficient" || exit 1
+ok "init saves objective" "$SH" init "compare cost under a fixed deadline"
+ok "init refuses overwrite" no "$SH" init "different"
+ok "init resumes" row "$("$SH" init)" 'fixed deadline'
+ok "model lists roles" row "$("$SH" model)" '^leader '
+ok "model project override" "$SH" model proof codex -
+ok "model stays local" has .aitf/roles.conf 'proof = codex -'
+prompts .aitf/round proof judge2
+echo 'judge2 = claude opus' >.aitf/round/roles.conf
+echo '@include ../goal.md' >>.aitf/round/proof.prompt.md
+before=$("$SH" preview .aitf/round | awk '/^total / {print $2}')
+ok "preview counts without calls" row "$before" '^[1-9][0-9]*$'
+ok "preview never dispatches" no test -e "$CALLS/MARK-proof.prompt"
+ok "budget blocks entire round" no env AITF_MAX_BYTES=$((before-1)) "$SH" run .aitf/round
+ok "no partial dispatch" no test -e "$CALLS/MARK-judge2.prompt"
+ok "exact budget works" env AITF_MAX_BYTES="$before" "$SH" run .aitf/round
+ok "explicit goal reaches peer" has "$CALLS/MARK-proof.prompt" 'fixed deadline'
+ok "no implicit sharing" no has "$CALLS/MARK-judge2.prompt" 'fixed deadline'
+ok "ask cap fails closed" no env AITF_MAX_BYTES=1 "$SH" ask proof .aitf/round/proof.prompt.md .aitf/round/proof.answer.md
+ok "cap preserves answer" has .aitf/round/proof.answer.md "answer from codex"
+ok "unchanged input can be reviewed for reuse" "$SH" reuse .aitf/round proof
+echo revised >>.aitf/goal.md
+ok "changed include invalidates reuse" no "$SH" reuse .aitf/round proof
+echo "doi:10.1234/example" >source.txt
+echo "An example passage." >>source.txt
+ok "local source check" "$SH" cite source.txt 10.1234/example "example passage"
+ok "reject invented passage" no "$SH" cite source.txt 10.1234/example "invented"
+ok "reject wrong ID" no "$SH" cite source.txt 10.1234/other "example passage"
+echo "third view" >.aitf/round/leader.answer.md
+ok "ring pack" env AITF_REVIEW=ring "$SH" pack .aitf/round
+for r in proof judge2 leader; do
+  ok "ring one peer for $r" test "$(grep -c '^## Answer ' ".aitf/round/pack/for-$r.md")" = 1
+done
+ok "ring retains all for verdict" test "$(grep -c '^## Answer ' .aitf/round/pack/all.md)" = 3
+cd "$T/proj" || exit 1
+# End efficiency
+
 # 1. default roles
 out=$("$SH" roles)
 ok "roles: leader is claude opus" row "$out" '^leader +claude +opus '

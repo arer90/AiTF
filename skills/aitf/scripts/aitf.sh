@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # aitf.sh - send prompts to AI CLIs by role, in parallel, and collect the answers.
 #
+#   aitf.sh init ["goal and criteria"]    create a project goal once, or read it
+#   aitf.sh model [role provider model effort]  list roles or change a project role
+#   aitf.sh preview <dir> [role ...]      assembled input bytes; AITF_MAX_BYTES caps one run or ask
+#   aitf.sh reuse <dir> <role>            compare current input with the saved prompt
+#   aitf.sh cite <source> <id> <passage>  local text match only
+#   AITF_REVIEW=ring aitf.sh pack <dir>   one peer per answer; default all
 #   aitf.sh frontier on|off|status          project preference; AITF_FRONTIER=on|off overrides one invocation
 #   aitf.sh detect                        provider CLIs on this machine: installed? logged in?
 #   aitf.sh roles [dir]                   who plays which role: provider, model, effort, rule topics
@@ -56,6 +62,7 @@
 #      AITF_PYTHON=<command>            the Python 3 with matplotlib for figbrief, render and detect (default python3, then python)
 set -u
 
+snapshot=
 SKILL=$(cd "$(dirname "$0")/.." && pwd)
 USERCONF=${XDG_CONFIG_HOME:-$HOME/.config}/aitf
 
@@ -205,6 +212,74 @@ topics_of() { # topics_of <role> <dir> -> its rule topics besides core
   return 0
 }
 
+project_dir() {
+  mkdir -p "$PROJ" || return 2
+  anchor "$PROJ"
+  private
+}
+
+init_goal() {
+  if [ $# -eq 0 ]; then cat "$PROJ/goal.md"; return; fi
+  [ $# -eq 1 ] && [ -n "$1" ] || return 2
+  project_dir || return 2
+  (set -C; printf '%s\n' "$1" >"$PROJ/goal.md") || {
+    echo "Cannot create goal.md. Use init without arguments to resume." >&2
+    return 2
+  }
+}
+
+check_limit() {
+  [[ $AITF_MAX_BYTES =~ ^[1-9][0-9]{0,14}$ ]] && [ "$1" -le "$AITF_MAX_BYTES" ] && return 0
+  echo "Input $1 bytes exceeds budget or invalid AITF_MAX_BYTES (positive integer required)" >&2
+  return 2
+}
+
+# Keep the exact input that was budgeted, including trailing newlines.
+prepare_round() {
+  local d=$1 f role size total=0 only
+  shift
+  only=" $* "
+  for f in "$d"/*.prompt.md; do
+    [ -f "$f" ] || continue
+    role=$(basename "$f" .prompt.md)
+    [ "$only" = "  " ] || case $only in *" $role "*) ;; *) continue ;; esac
+    build "$role" "$f" "$d" >"$snapshot/$role.input" || return 2
+    size=$(bytes "$snapshot/$role.input")
+    echo "$role $size B"
+    total=$((total + size))
+  done
+  echo "total $total B"
+  [ "$total" -gt 0 ] || return 2
+  [ -z "${AITF_MAX_BYTES+x}" ] || check_limit "$total"
+}
+
+# The temporary directory holds only inputs assembled for this invocation.
+budget_run() (
+  local action=$1 snapshot
+  shift
+  anchor "$1"
+  snapshot=$(mktemp -d "${TMPDIR:-/tmp}/aitf-budget.XXXXXXXX") || return 2
+  trap 'rm -f "$snapshot"/*.input; rmdir "$snapshot"' EXIT
+  if [ "$action" = preview ]; then prepare_round "$@"; return; fi
+  prepare_round "$@" >/dev/null || return 2
+  run "$@"
+)
+
+reuse() {
+  local d=$1 r=$2
+  anchor "$d"
+  [[ $r =~ ^[a-zA-Z0-9_-]+$ ]] && [ -s "$d/$r.answer.md" ] && [ -f "$d/$r.prompt.md" ] || return 2
+  (set -o pipefail; build "$r" "$d/$r.prompt.md" "$d" | cmp -s - "$d/$r.sent.md") || return 1
+  echo "Input matches. Verify source, date, model and answer before reuse: $d/$r.answer.md"
+}
+
+cite() {
+  [ -f "$1" ] && [ -n "$2" ] && [ -n "$3" ] || return 2
+  case $2$3 in *$'\n'*) return 2 ;; esac
+  grep -Fqi -- "$2" <"$1" && grep -Fq -- "$3" <"$1" || { echo "HOLD: identifier or passage missing"; return 1; }
+  echo "Text match only. Check identity, context and claim support in the original."
+}
+
 frontier_mode() {
   local mode=${AITF_FRONTIER-off}
   if [ "${AITF_FRONTIER+x}" != x ] && [ -e "$PROJ/frontier" ]; then
@@ -224,9 +299,7 @@ frontier() {
     on|off) ;;
     *) usage; return 2 ;;
   esac
-  mkdir -p "$PROJ" || return 2
-  anchor "$PROJ"
-  private || return 2
+  project_dir || return 2
   [ ! -d "$PROJ/frontier" ] || return 2
   tmp=$(mktemp "$PROJ/.frontier.XXXXXX") || return 2
   printf '%s\n' "$1" >"$tmp" && mv -f "$tmp" "$PROJ/frontier" || return 2
@@ -335,6 +408,12 @@ ask() { # ask <role> <prompt-file> <answer-file>
   case $p in claude | codex | agy | ollama | gdr | web) ;; *) echo "FAILED $role: unknown provider '$p'" >&2; return 2 ;; esac
   case " ${AITF_WRITE:-} " in *" $role "*) w=1 ;; esac
   if [ -n "$w" ] && [ "$p" != codex ]; then echo "FAILED $role: write mode works with codex only" >&2; return 2; fi
+  if [ -n "${AITF_MAX_BYTES+x}" ] && [ -z "${snapshot:-}" ]; then
+    local input
+    input=$(build "$role" "$in" "$d" && printf .) || return 2
+    input=${input%.}
+    check_limit "$(printf '%s' "$input" | wc -c)" || return 2
+  fi
   if [ "$p" = web ]; then
     [ -n "$m" ] || { echo "FAILED $role: web needs an app: <role> = web chatgpt|gemini|claude [model]" >&2; return 2; }
     [ -s "$out" ] && return 0 # the user saved the report: keep it
@@ -342,7 +421,13 @@ ask() { # ask <role> <prompt-file> <answer-file>
     : >"$out"
   fi
   sent=${out%.answer.md}.sent.md
-  build "$role" "$in" "$d" >"$sent" 2>"$out.log" || { echo "FAILED $role: $(cat "$out.log")" >&2; return 2; }
+  if [ -n "${snapshot:-}" ]; then
+    cat "$snapshot/$role.input"
+  elif [ -n "${AITF_MAX_BYTES+x}" ]; then
+    printf '%s' "$input"
+  else
+    build "$role" "$in" "$d"
+  fi >"$sent" 2>"$out.log" || { echo "FAILED $role: $(cat "$out.log")" >&2; return 2; }
   k=$(grep -naE -- "$KEYS" "$sent" | cut -d: -f1 | tr '\n' ' ')
   if [ -n "$k" ] && [ "${AITF_SECRETS:-}" != allow ]; then
     echo "key-shaped text in $sent line ${k% }: not sent. Remove it; only the user may choose AITF_SECRETS=allow" >"$out.log"
@@ -459,7 +544,8 @@ relpaths() { # stdin -> stdout: the project directory's absolute path becomes ".
 }
 
 pack() { # pack <dir> [title]: label the answers A, B, C... without names
-  local d=$1 title=$2 f role other L tab
+  local d=$1 title=$2 f role other L tab next_role
+  case ${AITF_REVIEW-all} in all|ring) ;; *) echo "Use all or ring" >&2; return 2 ;; esac
   tab=$(printf '\t')
   anchor "$d"
   private
@@ -495,9 +581,14 @@ pack() { # pack <dir> [title]: label the answers A, B, C... without names
       printf '\n'
     } >"$d/pack/.one"
     cat "$d/pack/.one" >>"$d/pack/all.md"
-    while IFS=$tab read -r _ other _; do
-      [ "$other" = "$role" ] || cat "$d/pack/.one" >>"$d/pack/for-$other.md"
-    done <"$d/pack/labels.tsv"
+    if [ "${AITF_REVIEW-all}" = ring ]; then
+      next_role=$(awk -F'\t' -v r="$role" 'NR==1 {first=$2} take {print $2; exit} $2==r {take=1} END {if ($2==r) print first}' "$d/pack/labels.tsv")
+      [ "$next_role" = "$role" ] || cat "$d/pack/.one" >>"$d/pack/for-$next_role.md"
+    else
+      while IFS=$tab read -r _ other _; do
+        [ "$other" = "$role" ] || cat "$d/pack/.one" >>"$d/pack/for-$other.md"
+      done <"$d/pack/labels.tsv"
+    fi
     # the start of the role's own answer, where round 1 asks for the position, for its next round: a heading (#, a bold
     # line, or a short first line) stays; then at most 3 lines of text, ended early by a blank line, a heading or 800 bytes
     {
@@ -634,7 +725,7 @@ set_conf() { # set_conf <key> <value...>: write "<key> = <value>" to the user's 
       esac ;;
   esac
   mkdir -p "$USERCONF" || return 2
-  [ -f "$f" ] || echo "# AiTF settings for every project: <role> = <provider> [model] [effort]" >"$f"
+  [ -f "$f" ] || echo "# AiTF settings: <role> = <provider> [model] [effort]" >"$f"
   awk -v k="$k" '{
     line = $0; sub(/#.*/, "", line); i = index(line, "="); key = substr(line, 1, i - 1)
     gsub(/[ \t]/, "", key)
@@ -804,6 +895,16 @@ detect() { # per provider: is the CLI installed, and does its own status command
 }
 
 case ${1:-} in
+  init) shift; init_goal "$@" ;;
+  model)
+    if [ $# -eq 1 ]; then roles ""; exit; fi
+    [ $# -ge 3 ] && [ $# -le 5 ] || { usage; exit 2; }
+    shift
+    project_dir || exit 2
+    USERCONF="$PROJ" set_conf "$@" ;;
+  cite) [ $# -eq 4 ] || exit 2; cite "$2" "$3" "$4" ;;
+  reuse) [ $# -eq 3 ] || exit 2; reuse "$2" "$3" ;;
+  preview) [ $# -ge 2 ] || exit 2; budget_run "$@" ;;
   frontier) [ $# -eq 2 ] || { usage; exit 2; }; frontier "$2" ;;
   detect) detect ;;
   roles) roles "${2:-}" ;;
@@ -812,7 +913,7 @@ case ${1:-} in
   ping) shift; ping "$@" ;;
   rules) [ $# -ge 2 ] || { usage; exit 2; }; anchor "${3:-}"; rules_text "$2" "${3:-}" ;;
   ask) [ $# -eq 4 ] || { usage; exit 2; }; ask "$2" "$3" "$4" ;;
-  run) [ $# -ge 2 ] || { usage; exit 2; }; shift; run "$@" ;;
+  run) [ $# -ge 2 ] || { usage; exit 2; }; if [ -n "${AITF_MAX_BYTES+x}" ]; then budget_run "$@"; else shift; run "$@"; fi ;;
   pack) [ $# -ge 2 ] || { usage; exit 2; }; pack "$2" "${3:-Answer}" ;;
   fig) [ $# -eq 2 ] || { usage; exit 2; }; fig "$2" ;;
   figbrief) figbrief ;;

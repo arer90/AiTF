@@ -47,21 +47,6 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 
 스킬 이름을 말로 불러도 됩니다: `aitf 스킬로 judge: <대상>`, `aitf change`, `aitf change leader=claude:sonnet`. 표의 호출 가운데 실제로 실행한 것은 Claude Code 호출뿐입니다. Codex와 Antigravity 호출은 각 문서([Codex](https://developers.openai.com/codex/skills), [Antigravity](https://antigravity.google/docs/skills)) 기준이고, 시험에서는 두 호스트 모두 스킬 이름을 말로 불렀습니다.
 
-## Frontier 선택 모드
-
-Claude Code·Codex·Antigravity에서 프로젝트 루트를 열고 `aitf frontier on`, `aitf frontier off`, `aitf frontier status`로 설정하거나 확인합니다. 기본은 OFF이며 프로젝트 선택은 `.aitf/frontier`에 저장합니다. `aitf judge frontier=on 이 설계를 검토해줘`처럼 요청하면 이번에만 적용됩니다.
-
-Frontier는 사용자 편익, 선례와 실패 조건, 독립 반론, 되돌릴 수 있는 소규모 검증을 기존 역할 지침에 추가합니다. 권한과 호출 수는 그대로이며 각 서비스의 기본 연구 기능을 자동 실행하지 않습니다. 아래 SH에 스크립트 경로를 지정하면 모델 호출 없이 확인할 수 있습니다.
-
-```bash
-SH="/absolute/path/to/AiTF-Frontier/skills/aitf/scripts/aitf.sh"
-bash "$SH" frontier status
-bash "$SH" frontier on
-AITF_FRONTIER=off bash "$SH" rules leader
-bash "$SH" frontier off
-AITF_FRONTIER=on bash "$SH" rules leader
-```
-
 ## 자세한 설명
 
 ### 역할
