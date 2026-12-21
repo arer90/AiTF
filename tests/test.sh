@@ -30,7 +30,7 @@ case $name in
   claude | codex | ollama) prompt=$(cat) ;;
   gemini-api) prompt=$3 ;;
 esac
-mark=$(printf '%s' "$prompt" | grep -o 'MARK-[a-z0-9]*' | head -1)
+mark=$(printf '%s' "$prompt" | grep -o 'MARK-[a-z0-9_]*' | head -1)
 mark=${mark:-nomark}
 printf '%s\n' "$@" >"$CALLS/$mark.args"
 printf '%s\n' "$prompt" >"$CALLS/$mark.prompt"
@@ -242,21 +242,35 @@ ok "timeout: peer is killed early" [ $(($(date +%s) - start)) -lt 15 ]
 # 5b. web: the deep research of an app's website, run by the user
 R=runs/rw
 mkdir -p "$R"
-printf 'web_g = web gemini pro-x\nweb_c = web chatgpt -\nweb_n = web\n' >"$R/roles.conf"
-prompts "$R" web_g web_c web_n
+printf 'web_g = web gemini pro-x\nweb_c = web chatgpt -\nweb_a = web claude -\napi = gdr\nweb_n = web\n' >"$R/roles.conf"
+prompts "$R" web_g web_c web_a web_n
 out=$("$SH" run "$R" 2>&1)
 rc=$?
 ok "web: a failed role outranks waiting" [ $rc -eq 1 ]
 ok "web: waiting is reported" row "$out" '^WAITING +web_g'
 ok "web: an app is required" row "$out" '^FAILED +web_n'
-ok "web: nothing is called" [ ! -e "$CALLS/MARK-web_g.args" ]
 ok "web: the prompt to paste is written" has "$R/web_g.sent.md" "MARK-web_g"
 ok "web: it gets the researcher's rules" has "$R/web_g.sent.md" "(research)"
+ok "web: ChatGPT can start without a slash command" no has "$R/web_c.answer.md.log" "/Deepresearch"
+ok "web: ChatGPT explains Instant" has "$R/web_c.answer.md.log" "Instant"
+ok "web: Claude requires web search" has "$R/web_a.answer.md.log" "web search"
+ok "web: Gemini starts after plan review" has "$R/web_g.answer.md.log" "Start research"
+for role in web_a web_c web_g; do
+  ok "web: $role stays pending" row "$out" "^WAITING +$role "
+  ok "web: $role does not invoke a provider" [ ! -e "$CALLS/MARK-$role.args" ]
+  ok "web: $role requires an actual report" has "$R/$role.answer.md.log" "WAITING"
+done
+prompts "$R" api
+mixed=$("$SH" run "$R" api web_c web_g web_a 2>&1)
+ok "web: pending even with a completed API role" [ $? -eq 3 ]
+ok "web: Claude still waits alongside API" row "$mixed" '^WAITING +web_a '
+ok "web: separate API answer" has "$R/api.answer.md" "answer from gemini-api"
+ok "web: no API result copied into ChatGPT" [ ! -s "$R/web_c.answer.md" ]
 ok "web: the steps name the address" has "$R/web_g.answer.md.log" "https://gemini.google.com/"
 ok "web: the steps name the model" has "$R/web_g.answer.md.log" "pro-x"
 ok "web: no answer file is invented" [ ! -s "$R/web_g.answer.md" ]
 rm -f "$R/web_n.prompt.md"
-out=$("$SH" run "$R" 2>&1)
+out=$("$SH" run "$R" web_g web_c web_a 2>&1)
 ok "web: only waiting gives exit 3" [ $? -eq 3 ]
 echo "REPORT-G" >"$R/web_g.answer.md"
 out=$("$SH" run "$R" web_g 2>&1)
@@ -491,15 +505,20 @@ printf "Run the \`aitf\` skill in **judge** mode\n" >"$H3/.claude/commands/deep_
 printf "Run the \`aitf\` skill in **research** mode\n" >"$H3/.claude/commands/심층.md"
 echo "MY-OWN command" >"$H3/.claude/commands/deep_setup.md"
 echo "old setup mode" >"$H3/.claude/skills/aitf/modes/setup.md"
+echo 'Run the `aitf` skill in **research** mode' >"$H3/.claude/commands/deep_research.md"
+echo 'custom research' >"$H3/.claude/commands/hyper_research.md"
 export HOME="$H3"
 out=$(bash "$(dirname "$SH")/../../../install.sh" 2>&1)
 ok "install: Claude Code skill" [ -f "$H3/.claude/skills/aitf/scripts/aitf.sh" ]
 ok "install: Claude Code commands" [ -f "$H3/.claude/commands/hyper_research.md" ]
+ok "install: legacy research command stays" has "$H3/.claude/commands/deep_research.md" 'the `aitf` skill'
+ok "install: custom research command stays" has "$H3/.claude/commands/hyper_research.md" "custom research"
 ok "install: an old aitf command is removed" [ ! -e "$H3/.claude/commands/deep_judge.md" ]
-ok "install: an old Korean alias is removed" [ ! -e "$H3/.claude/commands/심층.md" ]
+ok "install: an old Korean research alias stays" [ -e "$H3/.claude/commands/심층.md" ]
 ok "install: a file of your own with an old name stays" has "$H3/.claude/commands/deep_setup.md" "MY-OWN"
 ok "install: an old skill file is removed" [ ! -e "$H3/.claude/skills/aitf/modes/setup.md" ]
 ok "install: removals are reported" row "$out" "removed +old command .*deep_judge.md"
+ok "install: warns about a conflicting command" row "$out" "kept .*hyper_research.md"
 ok "install: Codex skill" [ -f "$H3/.codex/skills/aitf/SKILL.md" ]
 ok "install: Antigravity plugin" arg nomark install
 ok "install: shows the connections" row "$out" '^claude +found +ok'
@@ -512,6 +531,12 @@ out=$(bash "$(dirname "$SH")/../../../install.sh" 2>&1)
 ok "install: with the aitf plugin in Codex, the skill is not copied there" [ ! -e "$H5/.codex/skills/aitf" ]
 ok "install: the skipped copy is reported" row "$out" '^skipped +Codex'
 ok "install: the other hosts are installed as before" [ -f "$H5/.claude/skills/aitf/SKILL.md" ]
+
+mkdir -p "$H5/.codex/skills/aitf"
+echo old >"$H5/.codex/skills/aitf/SKILL.md"
+out=$(bash "$(dirname "$SH")/../../../install.sh" 2>&1)
+ok "install: warns about duplicate skill" row "$out" "duplicate.*skills/aitf"
+ok "install: duplicate stays unchanged" has "$H5/.codex/skills/aitf/SKILL.md" old
 
 # 13b. install.sh --update: pulls the latest version of the clone, then installs it
 R="$(cd "$(dirname "$SH")/../../.." && pwd)"
@@ -709,7 +734,9 @@ ok "fig: without matplotlib the figures are the Mermaid line" has "$REPO/skills/
 ok "fig: the skill gets the instructions from figbrief" has "$FH" "aitf.sh figbrief"
 ok "fig: the skill draws the figures with render" has "$FH" "aitf.sh render <document>"
 ok "fig: the figure of the run is saved in the run directory" has "$FH" "save the output of \`aitf.sh fig <run-dir>\` as \`<run-dir>/process.md\`"
-ok "fig: the skill and the research command name it in their hints" [ "$(grep -l -- 'argument-hint: .*\[fig\]' "$SK" "$REPO"/commands/*.md | wc -l | tr -d ' ')" -eq 2 ]
+for hint in "$SK" "$REPO/commands/hyper_research.md" "$REPO/commands/hyper.md"; do
+  ok "fig: $(basename "$hint") mentions fig in its argument hint" grep -q 'argument-hint: .*\[fig\]' "$hint"
+done
 
 # 22. journal figures: figbrief gives the instructions this machine can draw; render draws aitf-fig blocks on this computer
 FB="$REPO/skills/aitf/fig"
@@ -963,6 +990,10 @@ EOF
 fi
 
 # 23. the host's instructions: a paid provider stops the plan for a yes; ollama model names keep their colons
+ok "routing: Hyper aliases call the same workflow" cmp "$REPO/commands/hyper.md" "$REPO/commands/hyper_research.md"
+ok "routing: command names Hyper Research" has "$REPO/commands/hyper_research.md" "Hyper Research"
+ok "routing: no generic Deep Research trigger" no grep -i 'description:.*deep research' "$REPO/skills/aitf/SKILL.md"
+ok "routing: native research stays separate" has "$REPO/skills/aitf/SKILL.md" "Do not start Hyper Research"
 ok "SKILL.md: a plan that uses gdr or an ollama model tagged cloud stops for a yes" has "$REPO/skills/aitf/SKILL.md" 'a paid provider (`gdr`, or an `ollama` model tagged `cloud`)'
 ok "SKILL.md: in a run argument, everything after ollama: is the model" has "$REPO/skills/aitf/SKILL.md" 'For `ollama`, everything after `ollama:` is the model'
 ok "SKILL.md and the commands: no \$ before a digit, which Claude Code replaces with a word of the command's arguments" no grep -qE '\$[0-9]' "$REPO/skills/aitf/SKILL.md" "$REPO"/commands/*.md

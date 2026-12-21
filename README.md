@@ -11,10 +11,12 @@ You can start it from Claude Code, Codex (ChatGPT) or Antigravity (Gemini). It c
 
 | Command (Claude Code) | What it does |
 |---|---|
-| `/hyper_research <topic>` | Deep research: research → cross-evaluation → leader verdict → presenter report |
+| `/hyper_research <topic>` / `/hyper` | Hyper Research → cross-evaluation → leader verdict → presenter report |
 | `/aitf judge <target>` | Discussion and verdict with the AIs you have: individual opinions → mutual evaluation and rebuttal → leader verdict. The target can be a question, claim, plan, design, code or document |
 | `/aitf task <task>` | Building with split roles: plan → implementation and research → review → summary |
 | `/aitf change [what to change]` | Changes any setting: the AI, model and effort of a role, new roles (local models, web deep research), the rule topics of a role, or takes a setting out. Without arguments it is the full setup: connected AIs → AI, model and effort per role → connection test. On first use it runs before anything else |
+
+Hyper Research (Hyper) is AiTF’s multi-AI workflow. Deep Research in ChatGPT or Gemini and Research in Claude are native tools. Asking for one of those tools alone does not start Hyper.
 
 - **Roles**: leader, coder, researcher and presenter, plus any role you add. Each role can be any AI, model and effort.
 - **Independent answers, anonymous review**: in the first round no AI sees another's answer. The answers are then evaluated as A, B, C, and no AI receives its own.
@@ -202,6 +204,8 @@ Agree and disagree come with `[MEASURED]` or `[INFERRED]`. In a verdict the clai
 
 `install.sh` puts the skill into every CLI it finds on this computer, then shows the connection status and the role table. To update, run `./AiTF/install.sh --update`: it gets the latest version with `git pull` and installs it. It removes only the command files of older AiTF versions (a file of your own with the same name stays) and never touches your settings. A plugin install is updated through that CLI's plugin manager.
 
+The installer keeps legacy research shortcuts and existing commands, and warns if the Codex skill and plugin cache coexist.
+
 | Where you use it | As a skill (what `install.sh` does) | As a plugin |
 |---|---|---|
 | Claude Code (terminal, the Code tab of the desktop app) | Copies to `~/.claude/skills/aitf` and `~/.claude/commands/`. Commands are short, like `/hyper_research` | In a terminal: `claude plugin install aitf --marketplace arer90/AiTF`. Command names take the form `/aitf:hyper_research` |
@@ -265,6 +269,18 @@ When a new model or a new CLI version arrives, check it before relying on it: `a
 | `ollama` | Local. A model tagged `cloud` runs on ollama.com and is paid | `ollama run <model>`, without word-wrap codes, and without the thinking text on Ollama 0.9.0 or later |
 | `gdr` | Paid API | Gemini Deep Research (`gemini-api`) |
 | `web` | Your subscription, in a browser | The deep research of the ChatGPT, Gemini or Claude website, run by you: `web_gemini = web gemini <model>`. AiTF prints the steps and the prompt to paste, the same one the researcher gets, and the role counts once you save the report |
+
+In ChatGPT Work, ask AiTF to prepare the same question for all three sites. Enable the roles you want in the round’s `roles.conf`. Add a paid `gdr` role separately only with approval.
+
+```ini
+web_chatgpt = web chatgpt -
+web_gemini = web gemini -
+web_claude = web claude -
+```
+
+Open ChatGPT in Chat and choose + → Deep research. If missing, try Instant and reopen +. If tool search is available, search for “Deep research” and confirm the selection. In Gemini select Deep Research and start after reviewing the plan. In Claude enable web search and select Research. Paste each `<role>.sent.md` and save the finished report as `<role>.answer.md`. Missing tools stay `WAITING`. Never substitute an API or ordinary search result.
+
+[ChatGPT](https://help.openai.com/en/articles/10500283) · [Gemini](https://support.google.com/gemini/answer/15719111) · [Claude](https://support.claude.com/en/articles/11088861)
 
 What a peer can do on your computer when `aitf.sh` calls it:
 

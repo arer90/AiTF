@@ -20,7 +20,8 @@ fi
 
 # Command files of older versions. One is removed only if it still runs the aitf skill, so a file of your own
 # with the same name stays.
-OLD_COMMANDS='deep_research.md deep_judge.md deep_setup.md model_change.md 심층.md 심층분석.md hyper_judge.md hyper_setup.md'
+# Keep legacy research shortcuts. They are local Claude commands.
+OLD_COMMANDS='deep_judge.md deep_setup.md model_change.md hyper_judge.md hyper_setup.md'
 OLD_SKILL_FILES='modes/setup.md'
 
 retire() { # retire <commands-dir or ""> <skill-dir>: remove what older versions left behind
@@ -43,13 +44,23 @@ if command -v claude >/dev/null 2>&1; then
   d=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
   mkdir -p "$d/skills/aitf" "$d/commands" &&
     cp -R "$here/skills/aitf/." "$d/skills/aitf/" &&
-    cp "$here"/commands/*.md "$d/commands/" &&
+    for src in "$here"/commands/*.md; do
+      dest="$d/commands/${src##*/}"
+      if [ -e "$dest" ] || [ -L "$dest" ]; then
+        cmp -s "$src" "$dest" || echo "kept       existing command $dest (differs from AiTF)" >&2
+      else
+        cp "$src" "$dest" || exit 1
+      fi
+    done &&
     echo "installed  Claude Code   skill and commands in $d" && n=$((n + 1))
   retire "$d/commands" "$d/skills/aitf"
 fi
 if command -v codex >/dev/null 2>&1; then
   d=${CODEX_HOME:-$HOME/.codex}
   if [ -d "$d/plugins/cache/aitf/aitf" ]; then # where Codex CLI 0.175.0 keeps the plugin added with "codex plugin add aitf@aitf"
+    if [ -f "$d/skills/aitf/SKILL.md" ]; then
+      echo "warning    possible duplicate: $d/skills/aitf and AiTF plugin cache; both kept" >&2
+    fi
     echo "skipped    Codex         the aitf plugin is installed in $d: no copy of the skill is made, it would show up twice"
     n=$((n + 1))
   else

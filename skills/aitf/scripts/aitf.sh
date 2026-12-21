@@ -153,13 +153,22 @@ spec_of() { # spec_of <role> <dir> -> "provider [model] [effort]"; a provider na
 
 webask() { # webask <role> <app> <model> <sent-file> <answer-file>: the user runs the app's deep research
   [ -s "$5" ] && return 0
-  local url
-  case $2 in chatgpt) url=https://chatgpt.com/ ;; gemini) url=https://gemini.google.com/ ;; claude) url=https://claude.ai/ ;; esac
+  local url step
+  case $2 in
+    chatgpt) url=https://chatgpt.com/
+      step="In Chat, choose + > Deep research. If missing, try Instant and reopen +. If tool search is available, try Deep research or 심층 리서치. Confirm the tool is selected before sending." ;;
+    gemini) url=https://gemini.google.com/
+      step="Choose Add files > Deep Research. After submitting, review the plan and select Start research." ;;
+    claude) url=https://claude.ai/
+      step="Enable web search, choose + > Research and check for the blue indicator." ;;
+    *) url="the $2 website"; step="Select the site's research mode." ;;
+  esac
   {
-    echo "1. open ${url:-the $2 website} and sign in with your own account"
-    echo "2. choose its deep research${3:+ and the model $3}"
-    echo "3. paste the whole text of $4, unchanged"
-    echo "4. save the finished report as text in $5"
+    echo "1. Open $url and sign in with your own account."
+    echo "2. $step${3:+ Select model $3 before sending.}"
+    echo "3. Paste the whole text of $4 unchanged and send it in research mode."
+    echo "4. Save the finished report as text in $5"
+    echo "If unavailable, leave this role WAITING. Do not substitute a search reply or an API result."
   } >"$5.log"
   echo "WAITING $1: $2 deep research by you, steps in $5.log" >&2
   return 3
