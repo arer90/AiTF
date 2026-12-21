@@ -734,7 +734,9 @@ ok "fig: without matplotlib the figures are the Mermaid line" has "$REPO/skills/
 ok "fig: the skill gets the instructions from figbrief" has "$FH" "aitf.sh figbrief"
 ok "fig: the skill draws the figures with render" has "$FH" "aitf.sh render <document>"
 ok "fig: the figure of the run is saved in the run directory" has "$FH" "save the output of \`aitf.sh fig <run-dir>\` as \`<run-dir>/process.md\`"
-ok "fig: the skill and the research command name it in their hints" [ "$(grep -l -- 'argument-hint: .*\[fig\]' "$SK" "$REPO"/commands/*.md | wc -l | tr -d ' ')" -eq 2 ]
+for hint in "$SK" "$REPO/commands/hyper_research.md" "$REPO/commands/hyper.md"; do
+  ok "fig: $(basename "$hint") mentions fig in its argument hint" grep -q 'argument-hint: .*\[fig\]' "$hint"
+done
 
 # 22. journal figures: figbrief gives the instructions this machine can draw; render draws aitf-fig blocks on this computer
 FB="$REPO/skills/aitf/fig"
