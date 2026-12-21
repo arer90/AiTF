@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # aitf.sh - send prompts to AI CLIs by role, in parallel, and collect the answers.
 #
+#   aitf.sh frontier on|off|status          project preference; AITF_FRONTIER=on|off overrides one invocation
 #   aitf.sh detect                        provider CLIs on this machine: installed? logged in?
 #   aitf.sh roles [dir]                   who plays which role: provider, model, effort, rule topics
 #   aitf.sh set <role> <provider> [model] [effort]   change a role in your settings (every project)
@@ -204,8 +205,37 @@ topics_of() { # topics_of <role> <dir> -> its rule topics besides core
   return 0
 }
 
+frontier_mode() {
+  local mode=${AITF_FRONTIER-off}
+  if [ "${AITF_FRONTIER+x}" != x ] && [ -e "$PROJ/frontier" ]; then
+    [ -f "$PROJ/frontier" ] || return 2
+    mode=$(cat "$PROJ/frontier") || return 2
+  fi
+  case $mode in
+    on|off) echo "$mode" ;;
+    *) echo "Invalid Frontier setting: use on or off" >&2; return 2 ;;
+  esac
+}
+
+frontier() {
+  local tmp
+  case $1 in
+    status) frontier_mode; return ;;
+    on|off) ;;
+    *) usage; return 2 ;;
+  esac
+  mkdir -p "$PROJ" || return 2
+  anchor "$PROJ"
+  private || return 2
+  [ ! -d "$PROJ/frontier" ] || return 2
+  tmp=$(mktemp "$PROJ/.frontier.XXXXXX") || return 2
+  printf '%s\n' "$1" >"$tmp" && mv -f "$tmp" "$PROJ/frontier" || return 2
+  echo "Project Frontier: $1"
+}
+
 rules_text() { # rules_text <role> <dir> -> core rules plus the role's topics; fails if a topic has no file
-  local t f rc=0
+  local t f mode rc=0
+  mode=$(frontier_mode) || return 2
   for t in core $(topics_of "$1" "$2"); do
     if f=$(rule_file "$t"); then
       cat "$f"
@@ -215,6 +245,10 @@ rules_text() { # rules_text <role> <dir> -> core rules plus the role's topics; f
       rc=1
     fi
   done
+  if [ "$mode" = on ]; then
+    cat "$SKILL/modes/frontier.md" || return 2
+    echo
+  fi
   return $rc
 }
 
@@ -770,6 +804,7 @@ detect() { # per provider: is the CLI installed, and does its own status command
 }
 
 case ${1:-} in
+  frontier) [ $# -eq 2 ] || { usage; exit 2; }; frontier "$2" ;;
   detect) detect ;;
   roles) roles "${2:-}" ;;
   set) [ $# -ge 3 ] || { usage; exit 2; }; shift; set_conf "$@" ;;

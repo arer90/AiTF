@@ -47,6 +47,21 @@ The call is the same on every host: `aitf <mode> <request>`, where `<mode>` is `
 
 Naming the skill in words also works: `use the aitf skill for judge: <target>`, `aitf change`, `aitf change leader=claude:sonnet`. Of the calls in the table, only those for Claude Code were run. The calls for Codex and Antigravity are from their documentation ([Codex](https://developers.openai.com/codex/skills), [Antigravity](https://antigravity.google/docs/skills)); in the tests, both were called by naming the skill in words.
 
+## Frontier (optional)
+
+In Claude Code, Codex or Antigravity, use `aitf frontier on`, `aitf frontier off` or `aitf frontier status` from the project root. The default is off. The project choice lives in `.aitf/frontier`. A request such as `aitf judge frontier=on Review this plan` overrides it once.
+
+Frontier asks for user benefit, precedent and failure conditions, independent objections and a reversible trial. It adds prompt text within existing roles and permissions. It does not launch a native research service. Preview without calling providers (set SH to the script path).
+
+```bash
+SH="/absolute/path/to/AiTF-Frontier/skills/aitf/scripts/aitf.sh"
+bash "$SH" frontier status
+bash "$SH" frontier on
+AITF_FRONTIER=off bash "$SH" rules leader
+bash "$SH" frontier off
+AITF_FRONTIER=on bash "$SH" rules leader
+```
+
 ## Details
 
 ### Roles

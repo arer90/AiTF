@@ -1,7 +1,7 @@
 ---
 name: aitf
-description: AiTF (AI Task Force), a multi-AI task force. Gives Claude, Codex (ChatGPT), Antigravity (Gemini) and optional local or API models the roles leader, coder, researcher and presenter, runs them in parallel through their own login-based CLIs, has them evaluate each other's answers without names, and ends with one leader verdict. Use for explicit Hyper Research, Hyper or hyper_research commands, and when the user calls aitf: aitf judge (several AIs judge a question, claim, plan, design or piece of work), aitf task (role-split work), aitf change (setup and any setting).
-argument-hint: "[hyper|hyper_research|research|judge|task|change] <request> [role=provider:model:effort ...] [-codex] [-agy] [-claude] [quick] [fig] [+file <path>]"
+description: AiTF (AI Task Force), a multi-AI task force. Gives Claude, Codex (ChatGPT), Antigravity (Gemini) and optional local or API models the roles leader, coder, researcher and presenter, runs them in parallel through their own login-based CLIs, has them evaluate each other's answers without names, and ends with one leader verdict. Use for explicit Hyper Research, Hyper or hyper_research commands, and when the user calls aitf: aitf judge (several AIs judge a question, claim, plan, design or piece of work), aitf task (role-split work), aitf change (setup and any setting), aitf frontier (project decision guidance).
+argument-hint: "[hyper|hyper_research|research|judge|task|change|frontier] <request> [role=provider:model:effort ...] [-codex] [-agy] [-claude] [quick] [fig] [+file <path>]"
 ---
 
 # AiTF
@@ -9,6 +9,9 @@ argument-hint: "[hyper|hyper_research|research|judge|task|change] <request> [rol
 You are the **host**: the AI the user is talking to. You conduct the run. The other AIs are **peers**, reached only through `scripts/aitf.sh` in this skill's directory (`aitf.sh` below). It calls each vendor's official CLI non-interactively with the login the user already has. Paid APIs are opt-in.
 
 **Routing.** “Hyper Research” and “Hyper” name AiTF’s multi-AI workflow. Do not start Hyper Research for “Deep Research” or “심층 리서치” alone. Select the requested service’s native feature if available and authorized. Otherwise show how to select it and stop. Never simulate it or silently switch to a paid API. Within an explicit Hyper run, use a web role for each requested native service.
+
+**Frontier** (default off). Before setup, handle standalone `aitf frontier on|off|status` with `aitf.sh frontier on|off|status` from the project root and stop. Persist only explicit project choices.
+For `frontier=on|off` on a task, judge or Hyper request, prefix every `rules`, `run` and `ask` command for that request with `AITF_FRONTIER=on` or `AITF_FRONTIER=off`. Never export it. Refresh your role rules on each new request. The script includes the guidance only when enabled.
 
 ## 1. Roles
 
