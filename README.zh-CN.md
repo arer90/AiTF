@@ -202,6 +202,8 @@ enc -> out : blue "z"
 
 `install.sh` 会为本机上找到的每个 CLI 安装技能，并显示连接状态和角色表。要更新，请运行 `./AiTF/install.sh --update`：它用 `git pull` 获取最新版本并安装。它只删除旧版 AiTF 的命令文件（同名但由你自己创建的文件会保留），不会改动你的设置。以插件方式安装的，请用该 CLI 的插件管理器更新。
 
+安装时保留旧研究快捷命令和现有命令文件。若 Codex 技能与插件缓存同时存在，安装程序会发出警告。
+
 | 在哪里使用 | 作为技能（`install.sh` 所做的） | 作为插件 |
 |---|---|---|
 | Claude Code（终端、桌面应用的 Code 标签页） | 复制到 `~/.claude/skills/aitf`、`~/.claude/commands/`。可用 `/hyper_research` 这样的短命令执行 | 在终端中执行 `claude plugin install aitf --marketplace arer90/AiTF`。命令名为 `/aitf:hyper_research` 形式 |
@@ -265,6 +267,18 @@ aitf.sh render <文档>             把文档中的 aitf-fig 代码块画成 PDF
 | `ollama` | 本地。带 `cloud` 标签的模型在 ollama.com 上运行，付费 | `ollama run <模型>`，不含换行控制码；Ollama 0.9.0 及以上也不含思考（thinking）文字 |
 | `gdr` | 付费 API | Gemini Deep Research（`gemini-api`） |
 | `web` | 自己的订阅，在浏览器中 | 由用户亲自运行 ChatGPT、Gemini 或 Claude 网站的 Deep Research：`web_gemini = web gemini <模型>`。AiTF 给出步骤和要粘贴的提示词（与 researcher 相同），保存报告后该角色即完成 |
+
+在 ChatGPT Work 中让 AiTF 为三个网站准备相同的研究问题。在本轮的 `roles.conf` 中添加所需角色。付费 API 角色 `gdr` 需单独获批后添加。
+
+```ini
+web_chatgpt = web chatgpt -
+web_gemini = web gemini -
+web_claude = web claude -
+```
+
+在 ChatGPT 的 Chat 中选择 + → Deep research。如果找不到，切换到 Instant 后重新打开 +。若可搜索工具，搜索 Deep research 并确认选中。Gemini 选择 Deep Research，审阅计划后启动。Claude 开启网页搜索后选择 Research。粘贴各自的 `<role>.sent.md`，将完整报告保存为 `<role>.answer.md`。工具不可用时保持 `WAITING`，不要用 API 或普通搜索的结果替代。
+
+[ChatGPT](https://help.openai.com/en/articles/10500283) · [Gemini](https://support.google.com/gemini/answer/15719111) · [Claude](https://support.claude.com/en/articles/11088861)
 
 `aitf.sh` 调用的对等方在你的电脑上能做的事：
 

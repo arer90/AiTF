@@ -202,6 +202,8 @@ Agree and disagree come with `[MEASURED]` or `[INFERRED]`. In a verdict the clai
 
 `install.sh` puts the skill into every CLI it finds on this computer, then shows the connection status and the role table. To update, run `./AiTF/install.sh --update`: it gets the latest version with `git pull` and installs it. It removes only the command files of older AiTF versions (a file of your own with the same name stays) and never touches your settings. A plugin install is updated through that CLI's plugin manager.
 
+The installer keeps legacy research shortcuts and existing commands, and warns if the Codex skill and plugin cache coexist.
+
 | Where you use it | As a skill (what `install.sh` does) | As a plugin |
 |---|---|---|
 | Claude Code (terminal, the Code tab of the desktop app) | Copies to `~/.claude/skills/aitf` and `~/.claude/commands/`. Commands are short, like `/hyper_research` | In a terminal: `claude plugin install aitf --marketplace arer90/AiTF`. Command names take the form `/aitf:hyper_research` |
@@ -265,6 +267,18 @@ When a new model or a new CLI version arrives, check it before relying on it: `a
 | `ollama` | Local. A model tagged `cloud` runs on ollama.com and is paid | `ollama run <model>`, without word-wrap codes, and without the thinking text on Ollama 0.9.0 or later |
 | `gdr` | Paid API | Gemini Deep Research (`gemini-api`) |
 | `web` | Your subscription, in a browser | The deep research of the ChatGPT, Gemini or Claude website, run by you: `web_gemini = web gemini <model>`. AiTF prints the steps and the prompt to paste, the same one the researcher gets, and the role counts once you save the report |
+
+In ChatGPT Work, ask AiTF to prepare the same question for all three sites. Enable the roles you want in the round’s `roles.conf`. Add a paid `gdr` role separately only with approval.
+
+```ini
+web_chatgpt = web chatgpt -
+web_gemini = web gemini -
+web_claude = web claude -
+```
+
+Open ChatGPT in Chat and choose + → Deep research. If missing, try Instant and reopen +. If tool search is available, search for “Deep research” and confirm the selection. In Gemini select Deep Research and start after reviewing the plan. In Claude enable web search and select Research. Paste each `<role>.sent.md` and save the finished report as `<role>.answer.md`. Missing tools stay `WAITING`. Never substitute an API or ordinary search result.
+
+[ChatGPT](https://help.openai.com/en/articles/10500283) · [Gemini](https://support.google.com/gemini/answer/15719111) · [Claude](https://support.claude.com/en/articles/11088861)
 
 What a peer can do on your computer when `aitf.sh` calls it:
 

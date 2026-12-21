@@ -202,6 +202,8 @@ enc -> out : blue "z"
 
 `install.sh` は、このコンピューターで見つけた CLI ごとにスキルを入れ、接続状態とロール表を表示します。更新するには `./AiTF/install.sh --update` を実行します。`git pull` で最新版を取得し、その版をインストールします。削除するのは古い AiTF の版のコマンドファイルだけで(同じ名前でも自分で作ったファイルは残します)、設定には触れません。プラグインとして入れた場合は、その CLI のプラグイン管理で更新します。
 
+インストール時に旧調査コマンドと既存のコマンドファイルを保持し、Codex スキルとプラグインキャッシュが共存すると警告します。
+
 | どこで使うか | スキルとして (`install.sh` が行うこと) | プラグインとして |
 |---|---|---|
 | Claude Code (ターミナル、デスクトップアプリの Code タブ) | `~/.claude/skills/aitf`、`~/.claude/commands/` にコピー。`/hyper_research` のように短い名前で実行 | ターミナルで `claude plugin install aitf --marketplace arer90/AiTF`。コマンド名は `/aitf:hyper_research` の形式 |
@@ -265,6 +267,18 @@ aitf.sh render <文書>                 文書の aitf-fig ブロックを PDF�
 | `ollama` | ローカル。`cloud` タグのモデルは ollama.com で実行され、有料 | `ollama run <モデル>`。折り返しの制御コードなし、Ollama 0.9.0 以降では思考(thinking)の文もなし |
 | `gdr` | 有料 API | Gemini Deep Research (`gemini-api`) |
 | `web` | 自分のサブスクリプション、ブラウザで | ChatGPT・Gemini・Claude のウェブサイトの Deep Research をユーザーが自分で実行: `web_gemini = web gemini <モデル>`。AiTF が手順と貼り付けるプロンプト(researcher と同じ内容)を示し、レポートを保存するとそのロールが完了します |
+
+ChatGPT Work で AiTF に各サイト向けの共通の調査質問を準備させ、ラウンドの `roles.conf` に必要なロールを追加します。有料 API の `gdr` は承認後に別途追加します。
+
+```ini
+web_chatgpt = web chatgpt -
+web_gemini = web gemini -
+web_claude = web claude -
+```
+
+ChatGPT の Chat で + → Deep research を選択します。表示されなければ Instant に切り替え、+ を開き直します。ツール検索があれば Deep research を探して選択を確認します。Gemini は Deep Research で計画を確認して開始し、Claude はウェブ検索を有効にして Research を選びます。各 `<role>.sent.md` を貼り付け、完成したレポートを `<role>.answer.md` に保存します。利用できない場合は `WAITING` のままにし、API や通常検索の結果で代用しません。
+
+[ChatGPT](https://help.openai.com/en/articles/10500283) · [Gemini](https://support.google.com/gemini/answer/15719111) · [Claude](https://support.claude.com/en/articles/11088861)
 
 `aitf.sh` が呼び出したピアが自分のコンピューターでできること:
 

@@ -202,6 +202,8 @@ enc -> out : blue "z"
 
 `install.sh`는 이 컴퓨터에서 찾은 CLI마다 스킬을 넣고, 연결 상태와 역할표를 보여 줍니다. 갱신하려면 `./AiTF/install.sh --update`를 실행합니다. `git pull`로 최신판을 받은 뒤 그 판을 설치합니다. 예전 AiTF 판의 명령 파일만 지우며(같은 이름이라도 직접 만든 파일은 남김) 설정은 건드리지 않습니다. 플러그인으로 설치했다면 그 CLI의 플러그인 관리자로 갱신합니다.
 
+설치 시 이전 연구 단축 명령과 기존 명령 파일을 보존하고 Codex 스킬과 플러그인 캐시가 공존하면 경고합니다.
+
 | 어디서 쓰나 | 스킬로 (`install.sh`가 하는 일) | 플러그인으로 |
 |---|---|---|
 | Claude Code (터미널, 데스크톱 앱의 Code 탭) | `~/.claude/skills/aitf`, `~/.claude/commands/`에 복사. `/hyper_research`처럼 짧게 실행 | 터미널에서 `claude plugin install aitf --marketplace arer90/AiTF`. 명령 이름은 `/aitf:hyper_research` 형태 |
@@ -265,6 +267,18 @@ aitf.sh render <문서>             문서의 aitf-fig 블록을 PDF, SVG, PNG�
 | `ollama` | 로컬. `cloud` 태그가 붙은 모델은 ollama.com에서 실행되며 유료 | `ollama run <모델>`. 줄바꿈 제어 코드 없이, Ollama 0.9.0 이상에서는 생각(thinking) 글도 없이 |
 | `gdr` | 유료 API | Gemini Deep Research (`gemini-api`) |
 | `web` | 내 구독, 브라우저에서 | ChatGPT·Gemini·Claude 웹사이트의 심층 리서치를 사용자가 직접 실행: `web_gemini = web gemini <모델>`. AiTF가 할 일과 붙여넣을 프롬프트(researcher와 같은 내용)를 보여 주고, 보고서를 저장하면 그 역할이 끝납니다 |
+
+ChatGPT Work에서 AiTF에 세 사이트에 전달할 같은 조사 질문을 준비해 달라고 요청하세요. 해당 라운드의 `roles.conf`에 원하는 역할을 추가합니다. 유료 API인 `gdr`는 승인 후 별도로 추가하세요.
+
+```ini
+web_chatgpt = web chatgpt -
+web_gemini = web gemini -
+web_claude = web claude -
+```
+
+ChatGPT의 Chat에서 + → 심층 리서치를 선택합니다. 안 보이면 Instant로 바꾼 뒤 +를 다시 열고, 도구 검색이 있으면 “심층 리서치”를 찾아 선택 표시를 확인하세요. Gemini는 Deep Research를 선택하고 계획 검토 후 조사를 시작합니다. Claude는 웹 검색을 켜고 Research를 선택합니다. 각 `<role>.sent.md`를 붙여 넣고 완성된 보고서를 `<role>.answer.md`로 저장하세요. 도구가 없으면 `WAITING`을 유지합니다. API나 일반 검색 결과로 대체하지 마세요.
+
+[ChatGPT](https://help.openai.com/en/articles/10500283) · [Gemini](https://support.google.com/gemini/answer/15719111) · [Claude](https://support.claude.com/en/articles/11088861)
 
 `aitf.sh`가 부른 피어가 내 컴퓨터에서 할 수 있는 일:
 
