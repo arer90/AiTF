@@ -1,4 +1,4 @@
-# Research mode (hyper_research)
+# Hyper Research (hyper_research, hyper)
 
 The leader plans and rules, the researcher investigates, the coder computes and checks, the presenter writes. Before the leader rules, every AI evaluates the others' work without names.
 

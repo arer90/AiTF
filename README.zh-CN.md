@@ -11,10 +11,12 @@ AiTF（AI Task Force）是一个技能兼插件。它把一个请求按角色同
 
 | 命令（Claude Code） | 作用 |
 |---|---|
-| `/hyper_research <主题>` | 深度调研：调研 → 交叉评估 → 组长裁决 → 汇报者报告 |
+| `/hyper_research <主题>` / `/hyper` | Hyper Research → 交叉评估 → 组长裁决 → 汇报者报告 |
 | `/aitf judge <对象>` | 与手头的 AI 讨论并裁决：各自发表意见 → 互相评估、反驳 → 组长裁决。对象可以是问题、主张、计划、设计、代码、文档 |
 | `/aitf task <任务>` | 分角色构建：计划 → 实现、调研 → 审查 → 总结 |
 | `/aitf change [要改的内容]` | 修改设置：角色的 AI、模型、effort，新角色（本地模型、网页 Deep Research），角色的规则主题，或删除某项设置。不带参数时为完整设置：确认已连接的 AI → 为每个角色选择 AI、模型、effort → 连接测试。首次使用时会自动先执行 |
+
+Hyper Research（简称 Hyper）是 AiTF 的多 AI 协作流程。ChatGPT 和 Gemini 的 Deep Research 以及 Claude 的 Research 是各平台的内置功能。单独请求这些功能不会启动 Hyper。
 
 - **角色**：leader、coder、researcher、presenter，还可以添加任意角色。每个角色都可以指定 AI、模型和 effort。
 - **独立回答与匿名评估**：第一轮中，任何 AI 都看不到其他 AI 的回答。之后回答以 A、B、C 匿名互评，任何 AI 都不会收到自己的回答。

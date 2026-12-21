@@ -988,6 +988,10 @@ EOF
 fi
 
 # 23. the host's instructions: a paid provider stops the plan for a yes; ollama model names keep their colons
+ok "routing: Hyper aliases call the same workflow" cmp "$REPO/commands/hyper.md" "$REPO/commands/hyper_research.md"
+ok "routing: command names Hyper Research" has "$REPO/commands/hyper_research.md" "Hyper Research"
+ok "routing: no generic Deep Research trigger" no grep -i 'description:.*deep research' "$REPO/skills/aitf/SKILL.md"
+ok "routing: native research stays separate" has "$REPO/skills/aitf/SKILL.md" "Do not start Hyper Research"
 ok "SKILL.md: a plan that uses gdr or an ollama model tagged cloud stops for a yes" has "$REPO/skills/aitf/SKILL.md" 'a paid provider (`gdr`, or an `ollama` model tagged `cloud`)'
 ok "SKILL.md: in a run argument, everything after ollama: is the model" has "$REPO/skills/aitf/SKILL.md" 'For `ollama`, everything after `ollama:` is the model'
 ok "SKILL.md and the commands: no \$ before a digit, which Claude Code replaces with a word of the command's arguments" no grep -qE '\$[0-9]' "$REPO/skills/aitf/SKILL.md" "$REPO"/commands/*.md

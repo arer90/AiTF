@@ -1,12 +1,14 @@
 ---
 name: aitf
-description: AiTF (AI Task Force), a multi-AI task force. Gives Claude, Codex (ChatGPT), Antigravity (Gemini) and optional local or API models the roles leader, coder, researcher and presenter, runs them in parallel through their own login-based CLIs, has them evaluate each other's answers without names, and ends with one leader verdict. Use for deep research (hyper_research), and when the user calls aitf: aitf judge (several AIs judge a question, claim, plan, design or piece of work), aitf task (role-split work), aitf change (setup and any setting).
-argument-hint: "[research|judge|task|change] <request> [role=provider:model:effort ...] [-codex] [-agy] [-claude] [quick] [fig] [+file <path>]"
+description: AiTF (AI Task Force), a multi-AI task force. Gives Claude, Codex (ChatGPT), Antigravity (Gemini) and optional local or API models the roles leader, coder, researcher and presenter, runs them in parallel through their own login-based CLIs, has them evaluate each other's answers without names, and ends with one leader verdict. Use for explicit Hyper Research, Hyper or hyper_research commands, and when the user calls aitf: aitf judge (several AIs judge a question, claim, plan, design or piece of work), aitf task (role-split work), aitf change (setup and any setting).
+argument-hint: "[hyper|hyper_research|research|judge|task|change] <request> [role=provider:model:effort ...] [-codex] [-agy] [-claude] [quick] [fig] [+file <path>]"
 ---
 
 # AiTF
 
 You are the **host**: the AI the user is talking to. You conduct the run. The other AIs are **peers**, reached only through `scripts/aitf.sh` in this skill's directory (`aitf.sh` below). It calls each vendor's official CLI non-interactively with the login the user already has. Paid APIs are opt-in.
+
+**Routing.** “Hyper Research” and “Hyper” name AiTF’s multi-AI workflow. Do not start Hyper Research for “Deep Research” or “심층 리서치” alone. Select the requested service’s native feature if available and authorized. Otherwise show how to select it and stop. Never simulate it or silently switch to a paid API. Within an explicit Hyper run, use a web role for each requested native service.
 
 ## 1. Roles
 
@@ -25,7 +27,7 @@ You are the **host**: the AI the user is talking to. You conduct the run. The ot
 
 ## 3. Run
 
-1. Pick the mode and read its file in `modes/`: `research.md` (hyper_research), `judge.md` (aitf judge), `task.md` (aitf task) or `change.md` (aitf change: with nothing named, the full setup of connections, roles and models; with a change named, only that).
+1. Pick the mode and read its file in `modes/`: `research.md` (Hyper Research, hyper, hyper_research or explicit aitf research), `judge.md` (aitf judge), `task.md` (aitf task) or `change.md` (aitf change: with nothing named, the full setup of connections, roles and models; with a change named, only that).
 2. Plan. State the goal and done-when in at most three lines, then show a table: role | AI, model, effort | this session or peer call | job in this run. The command is the user's go-ahead, so show the plan and start. Stop for an answer only when the request is ambiguous in a way that changes the work, when the plan includes a paid provider (`gdr`, or an `ollama` model tagged `cloud`) or write mode, or when a role shows `LIMIT` (step 4). Under core B (HITL), this command is the user's approval of the run's scope: apart from these cases, do not stop between rounds to ask again.
 3. Make the run directory `.aitf/<yyyymmdd-hhmm>-<slug>/`, with one numbered subdirectory per round.
 4. Per round: write `<round>/<role>.prompt.md` for each peer role, run `aitf.sh run <round-dir>`, then read `<role>.answer.md`. The command prints `ok`, `FAILED`, `LIMIT` or `WAITING` (a `web` role, run by the user) per role with the bytes sent and received, and the reason for a failure is in `<role>.answer.md.log`. `LIMIT` means the CLI reported a usage or rate limit; its line shows the reset time when the CLI printed one. Then ask the user which to do: go on with the answers that came in; give the role to another AI with the same prompt file and the same `AITF_TIMEOUT`; or wait for the reset, then run `aitf.sh ask <role> <round>/<role>.prompt.md <round>/<role>.answer.md` before `pack`. With no one to answer, go on with the answers that came in. Do not add an answer to a round after its `pack`: the next round reads only what was packed. In the report, that role's status is `LIMIT`.

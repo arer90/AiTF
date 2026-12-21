@@ -11,10 +11,12 @@ Claude Code、Codex(ChatGPT)、Antigravity(Gemini)のどれからでも始めら
 
 | コマンド (Claude Code) | 内容 |
 |---|---|
-| `/hyper_research <テーマ>` | 深掘り調査:調査 → 相互評価 → リーダー判定 → プレゼンターのレポート |
+| `/hyper_research <テーマ>` / `/hyper` | Hyper Research → 相互評価 → リーダー判定 → プレゼンターのレポート |
 | `/aitf judge <対象>` | 手元の複数の AI と討議・判定:各自の意見 → 相互の評価・反論 → リーダー判定。対象は質問、主張、計画、設計、コード、文書 |
 | `/aitf task <作業>` | ロールを分担して作る:計画 → 実装・調査 → レビュー → 要約 |
 | `/aitf change [変えるもの]` | 設定の変更:ロールの AI・モデル・effort、新しいロール(ローカルモデル、ウェブの Deep Research)、ロールのルールトピック、設定の削除。引数なしで使うと全体の設定:接続済みの AI を確認 → ロールごとの AI・モデル・effort → 接続テスト。初回利用時は自動的に先に実行されます |
+
+Hyper Research（略称 Hyper）は AiTF 独自の複数 AI による共同調査です。ChatGPT と Gemini の Deep Research、Claude の Research は各サービスで選択します。それだけを依頼しても Hyper は起動しません。
 
 - **ロール**:leader、coder、researcher、presenter に、好きなロールを追加できます。ロールごとに AI、モデル、effort を決めます。
 - **独立した回答と匿名の評価**:最初のラウンドでは、どの AI も他の AI の回答を見ません。その後、回答を A、B、C として匿名で評価し、どの AI も自分の回答は受け取りません。

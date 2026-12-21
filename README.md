@@ -11,10 +11,12 @@ You can start it from Claude Code, Codex (ChatGPT) or Antigravity (Gemini). It c
 
 | Command (Claude Code) | What it does |
 |---|---|
-| `/hyper_research <topic>` | Deep research: research → cross-evaluation → leader verdict → presenter report |
+| `/hyper_research <topic>` / `/hyper` | Hyper Research → cross-evaluation → leader verdict → presenter report |
 | `/aitf judge <target>` | Discussion and verdict with the AIs you have: individual opinions → mutual evaluation and rebuttal → leader verdict. The target can be a question, claim, plan, design, code or document |
 | `/aitf task <task>` | Building with split roles: plan → implementation and research → review → summary |
 | `/aitf change [what to change]` | Changes any setting: the AI, model and effort of a role, new roles (local models, web deep research), the rule topics of a role, or takes a setting out. Without arguments it is the full setup: connected AIs → AI, model and effort per role → connection test. On first use it runs before anything else |
+
+Hyper Research (Hyper) is AiTF’s multi-AI workflow. Deep Research in ChatGPT or Gemini and Research in Claude are native tools. Asking for one of those tools alone does not start Hyper.
 
 - **Roles**: leader, coder, researcher and presenter, plus any role you add. Each role can be any AI, model and effort.
 - **Independent answers, anonymous review**: in the first round no AI sees another's answer. The answers are then evaluated as A, B, C, and no AI receives its own.
