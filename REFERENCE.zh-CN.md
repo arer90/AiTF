@@ -4,6 +4,24 @@
 
 [README](README.zh-CN.md) 的来源与实测记录。
 
+## 多 AI 深度研究 · 当前行为
+
+[main · 8f703b3](https://github.com/arer90/AiTF/commit/8f703b3921e457b741979aba0e4c90049e047bb6) · [CI](https://github.com/arer90/AiTF/actions/runs/50798208251) · [Hyper Research](skills/aitf/modes/research.md) · [Frontier](skills/aitf/modes/frontier.md) · [init / model](skills/aitf/modes/controls.md)
+
+本地 macOS 通过 444 项，因缺少 matplotlib 跳过 41 项渲染测试。macOS、Ubuntu 和 Windows 的 CI 均通过。网页流程验证至 WAITING，未测量真实研究质量或费用。
+
+先预览现有轮次的输入，再为 run 或 ask 设置相同上限。仅在所有作者均能评审时使用 ring。组长仍能看到所有回答，但独立核查次数减少，重要决策请保留全员评审。
+
+```bash
+SH="/absolute/path/to/AiTF/skills/aitf/scripts/aitf.sh"
+AITF_MAX_BYTES=40000 bash "$SH" preview .aitf/demo/r1
+AITF_REVIEW=ring bash "$SH" pack .aitf/demo/r1
+bash "$SH" reuse .aitf/demo/r1 reviewer
+bash "$SH" cite source.txt "10.1234/example" "exact passage"
+```
+
+示例需要已完成的轮次和本地测试文本。pack 会重新生成评审文件。reuse 将重建的旧输入与保存的版本对比，当前目标、模型、日期和证据需另行核实。cite 仅检查标识符和原文片段是否存在。若无法确认原文支持该主张，请保留判断。
+
 ## 设计依据
 
 | 设计 | 依据 |

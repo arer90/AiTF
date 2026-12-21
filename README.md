@@ -4,6 +4,8 @@
 
 [![test](https://github.com/arer90/AiTF/actions/workflows/test.yml/badge.svg)](https://github.com/arer90/AiTF/actions/workflows/test.yml)
 
+**Hyper Research (Hyper) — Multi-AI Deep Research**
+
 AiTF (AI Task Force) is a skill and plugin. It gives one request to several AIs at the same time, each in its own role. They answer without seeing each other, evaluate each other's answers without names, and a leader AI gives the verdict.
 You can start it from Claude Code, Codex (ChatGPT) or Antigravity (Gemini). It calls each vendor's official CLI with your **login (subscription)**. Local models and paid APIs are optional.
 
@@ -11,12 +13,17 @@ You can start it from Claude Code, Codex (ChatGPT) or Antigravity (Gemini). It c
 
 | Command (Claude Code) | What it does |
 |---|---|
-| `/hyper_research <topic>` / `/hyper` | Hyper Research → cross-evaluation → leader verdict → presenter report |
+| `/hyper_research <topic>` / `/hyper` | Multi-AI Deep Research · Independent investigation → anonymous review → verdict → report |
 | `/aitf judge <target>` | Discussion and verdict with the AIs you have: individual opinions → mutual evaluation and rebuttal → leader verdict. The target can be a question, claim, plan, design, code or document |
 | `/aitf task <task>` | Building with split roles: plan → implementation and research → review → summary |
-| `/aitf change [what to change]` | Changes any setting: the AI, model and effort of a role, new roles (local models, web deep research), the rule topics of a role, or takes a setting out. Without arguments it is the full setup: connected AIs → AI, model and effort per role → connection test. On first use it runs before anything else |
+| `/aitf change` | Set up connections and defaults |
+| `/aitf init` | Create or resume a project goal and success criteria |
+| `/aitf model` | List roles or change one project assignment |
+| `/aitf frontier on` · `off` · `status` | Optional decision guidance, off by default |
 
-Hyper Research (Hyper) is AiTF’s multi-AI workflow. Deep Research in ChatGPT or Gemini and Research in Claude are native tools. Asking for one of those tools alone does not start Hyper.
+Hyper coordinates the investigation. To use native research, request each service explicitly. AiTF prepares a prompt per website and waits for you to run it. Asking for Deep Research alone does not start Hyper.
+
+> aitf hyper Compare offline citation managers. Use ChatGPT Deep Research, Gemini Deep Research and Claude Research through web roles only for source collection. No paid API.
 
 - **Roles**: leader, coder, researcher and presenter, plus any role you add. Each role can be any AI, model and effort.
 - **Independent answers, anonymous review**: in the first round no AI sees another's answer. The answers are then evaluated as A, B, C, and no AI receives its own.
@@ -34,9 +41,9 @@ You need bash (macOS, Linux; on Windows, WSL or Git Bash) and the official CLIs 
 git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 ```
 
-Then run a command, for example `/aitf judge <question>`. On first use, setup runs first.
+Try `aitf model` first. Set up connections with `aitf change` before your first research run.
 
-The call is the same on every host: `aitf <mode> <request>`, where `<mode>` is `research`, `judge`, `task` or `change`.
+`aitf <mode> <request>` — `hyper` / `hyper_research` / `research` · `judge` · `task` · `change` · `init` · `model` · `frontier`
 
 | Host | How to call |
 |---|---|
@@ -47,41 +54,22 @@ The call is the same on every host: `aitf <mode> <request>`, where `<mode>` is `
 
 Naming the skill in words also works: `use the aitf skill for judge: <target>`, `aitf change`, `aitf change leader=claude:sonnet`. Of the calls in the table, only those for Claude Code were run. The calls for Codex and Antigravity are from their documentation ([Codex](https://developers.openai.com/codex/skills), [Antigravity](https://antigravity.google/docs/skills)); in the tests, both were called by naming the skill in words.
 
-## Frontier (optional)
+## Project controls
 
-In Claude Code, Codex or Antigravity, use `aitf frontier on`, `aitf frontier off` or `aitf frontier status` from the project root. The default is off. The project choice lives in `.aitf/frontier`. A request such as `aitf judge frontier=on Review this plan` overrides it once.
-
-Frontier asks for user benefit, precedent and failure conditions, independent objections and a reversible trial. It adds prompt text within existing roles and permissions. It does not launch a native research service. Preview without calling providers (set SH to the script path).
+Run from the project root. Use the absolute path to your copy of the script. The first example saves a goal once. Subsequent calls without arguments read it. Share only approved context.
 
 ```bash
-SH="/absolute/path/to/AiTF-Frontier/skills/aitf/scripts/aitf.sh"
+SH="/absolute/path/to/AiTF/skills/aitf/scripts/aitf.sh"
+bash "$SH" init "Compare offline citation managers. Require PDF export."
+bash "$SH" init
+bash "$SH" model
 bash "$SH" frontier status
-bash "$SH" frontier on
-AITF_FRONTIER=off bash "$SH" rules leader
-bash "$SH" frontier off
 AITF_FRONTIER=on bash "$SH" rules leader
 ```
 
-## Project controls and input costs
+`bash "$SH" model reviewer codex -` assigns a project role using an existing account. Frontier asks who benefits, checks precedents and failure conditions, preserves dissent and proposes a reversible trial.
 
-In chat use `aitf init` to record or resume a goal and `aitf model` to inspect project roles. For terminal use set SH as above and run from the project root. These examples use an existing round.
-
-```bash
-bash "$SH" init "Compare options under the stated budget. Include evidence and remaining risks."
-bash "$SH" init
-bash "$SH" model
-bash "$SH" model reviewer codex -
-bash "$SH" preview .aitf/demo/r1
-AITF_MAX_BYTES=40000 bash "$SH" preview .aitf/demo/r1
-AITF_REVIEW=ring bash "$SH" pack .aitf/demo/r1
-bash "$SH" reuse .aitf/demo/r1 reviewer
-bash "$SH" cite source.txt "DOI or PMID" "exact passage"
-```
-
-- Init creates .aitf/goal.md once. Keep private details out of shared prompts. A project model override uses the existing CLI account.
-- Preview counts assembled input bytes including rules and files without contacting a provider. Apply the same AITF_MAX_BYTES to run or ask to block oversized inputs before dispatch. Each command has its own limit. Output, tools, retries, service wrappers and billing are outside this limit. Bytes are not tokens.
-- Full review is the default. Ring assigns one peer per answer and keeps the full leader packet. Use it only when every author can review. Retain full review for high-stakes work.
-- Reuse checks input equality only. Revalidate dates, sources and model changes. Cite checks an identifier and single-line passage in a local text file. Read the original before attributing support.
+One request only · `aitf judge frontier=on Review this plan`
 
 ## Details
 
@@ -234,13 +222,13 @@ Agree and disagree come with `[MEASURED]` or `[INFERRED]`. In a verdict the clai
 
 - **Enforced by `aitf.sh` and the CLIs' permission settings**: the time limit per call (`AITF_TIMEOUT`), web off (`AITF_SEARCH=0`), peers that cannot write files and read only the project folder (table under Settings and providers), no MCP tools for `claude` and `codex` peers, a prompt with key-shaped text is not sent, file edits only with `AITF_WRITE`.
 - **Instructions only, which a model can ignore**: short answers (core A.0, A.2, A.11), the maximum length that a prompt names in its OUTPUT line, the limit on rounds (one extra round in judge mode, two fix rounds in task mode), `quick`, the marks and their colors, no praise (A.10), the figures that `fig` asks for in the result.
-- **Not there**: automatic shortening or summarizing of prompts and answers, and a cap on bytes or tokens. Answers are passed on whole: the skill tells the host never to retype or summarize an answer into a prompt. `aitf.sh run` prints the bytes sent and received per role; it does not count tokens.
+- `AITF_MAX_BYTES` limits the assembled input for one `run` or `ask` before dispatch. AiTF does not truncate answers, count billable tokens or cap output, tool fees or retries.
 
 ### Install and first setup
 
-`install.sh` puts the skill into every CLI it finds on this computer, then shows the connection status and the role table. To update, run `./AiTF/install.sh --update`: it gets the latest version with `git pull` and installs it. It removes only the command files of older AiTF versions (a file of your own with the same name stays) and never touches your settings. A plugin install is updated through that CLI's plugin manager.
+For a Git clone, `./AiTF/install.sh --update` runs `git pull --ff-only` and reinstalls. Download a fresh ZIP for archives. Update a cached Codex plugin via its plugin manager. Updating the repository alone leaves installed copies unchanged.
 
-The installer keeps legacy research shortcuts and existing commands, and warns if the Codex skill and plugin cache coexist.
+Legacy research shortcuts are kept. The installer can retire obsolete AiTF commands and warns about duplicate Codex installations.
 
 | Where you use it | As a skill (what `install.sh` does) | As a plugin |
 |---|---|---|
@@ -261,27 +249,41 @@ The first time you use `/hyper_research` or `/aitf judge`, setup runs first. To 
 2. **Roles and models**: it asks, one role at a time, which AI, model and effort to use for leader, coder, researcher and presenter, and saves the answers (`aitf.sh set`). You can add more roles.
 3. **Connection test**: it sends one short call per setting and checks the reply (`aitf.sh ping`). If a call fails, it shows why.
 
-The settings are saved in one place, `~/.config/aitf/roles.conf`, and all three hosts read the same file, so you only do this once.
+All hosts share user defaults. Project choices override them.
+
+| `aitf` | Storage |
+|---|---|
+| `change` · `aitf.sh set` | `~/.config/aitf/roles.conf` |
+| `model` | `.aitf/roles.conf` |
+| `init` | `.aitf/goal.md` |
+| `frontier` | `.aitf/frontier` |
 
 ### Script
 
 ```text
 aitf.sh detect                        which CLIs are installed and logged in
 aitf.sh roles [dir]                   who plays which role
+aitf.sh init ["goal"]
+aitf.sh model [role provider [model] [effort]]
+aitf.sh frontier on|off|status
+aitf.sh preview <dir> [role ...]
+aitf.sh reuse <dir> <role>
+aitf.sh cite <file> <identifier> <passage>
+aitf.sh unset <role>|rules.<role>
 aitf.sh set <role> <provider> [model] [effort]   change a role in your settings (every project)
 aitf.sh set rules.<role> <topic> ...  change the rule topics a role receives
 aitf.sh ping [role ...]               connection test: one short call per setting
 aitf.sh ping --quiz [role ...]        10 questions with fixed answers per setting, graded by code
 aitf.sh rules <role> [dir]            the rules that role receives
 aitf.sh ask <role> <prompt> <answer>  one call
-aitf.sh run <dir>                     call every <role>.prompt.md in the folder at the same time
+aitf.sh run <dir> [role ...]                     call every <role>.prompt.md in the folder at the same time
 aitf.sh pack <dir> [title]            anonymize the answers as A, B, C and bundle them
 aitf.sh fig <run-dir>                 draw a run as a Mermaid flowchart, from its records
 aitf.sh figbrief                      figure instructions for a run's last document: journal figures or Mermaid
 aitf.sh render <document>             draw the aitf-fig blocks of a document as PDF, SVG and PNG
 ```
 
-`run` prints one line per role: `ok`, `FAILED` or `LIMIT`, the provider, model and effort, and the bytes sent and received. A failure adds the CLI log's path and its last line that names an error, a limit, a denial or a timeout (else its last line). `LIMIT` means the CLI reported a usage or rate limit; its line shows the reset time if the CLI printed one. Prompt lines in the log do not count (codex logs the prompt). After a `LIMIT`, the host asks whether to go on with the answers in hand, give the role to another AI with the same prompt and time limit, or wait for the reset and call the role again before `pack`.
+Web roles return `WAITING` until the report is saved. `run` prints one line per role: `ok`, `WAITING`, `FAILED` or `LIMIT`, the provider, model and effort, and the bytes sent and received. A failure adds the CLI log's path and its last line that names an error, a limit, a denial or a timeout (else its last line). `LIMIT` means the CLI reported a usage or rate limit; its line shows the reset time if the CLI printed one. Prompt lines in the log do not count (codex logs the prompt). After a `LIMIT`, the host asks whether to go on with the answers in hand, give the role to another AI with the same prompt and time limit, or wait for the reset and call the role again before `pack`.
 
 `ping --quiz` is a floor test of one setting: one call with 10 fixed-answer questions, no rules, search off, in its own empty folder. Code grades each reply line as a whole: correct, wrong, missing, or format (the right value with quotes, bold, another case or out of item order). It prints the counts with the system, CLI version, setting and time limit; a call is `ok` only when all 10 are correct and nothing else came back. The counts hold for that computer and setting only and rank nothing. No other command reads the quiz files, and paid settings are skipped.
 
@@ -292,6 +294,9 @@ When a new model or a new CLI version arrives, check it before relying on it: `a
 | Environment variable | Meaning |
 |---|---|
 | `AITF_TIMEOUT` | Time limit per call, in seconds. Default 1200 |
+| `AITF_FRONTIER` | `on` / `off` · Override `.aitf/frontier` for one command |
+| `AITF_MAX_BYTES` | Positive byte limit. Use `preview` with the same roles first. |
+| `AITF_REVIEW` | `all` / `ring` · Default all. Ring assigns one peer per answer when packing. |
 | `AITF_SEARCH=0` | Web off: Codex web search and the web tools of Claude peers. Antigravity's web search stays on. On by default |
 | `AITF_WRITE="coder"` | Lets that role edit files in the project folder directly. Codex only; read-only by default |
 | `AITF_READ=all` | Lets Codex peers read files outside the project folder too and run tools installed outside the system folders (Codex's older read-only sandbox). By default they are limited to the project folder and the system folders |
@@ -367,7 +372,7 @@ A separate page, [REFERENCE](REFERENCE.md), holds:
 bash tests/test.sh
 ```
 
-It checks `aitf.sh` and `install.sh` with stub CLIs (416 checks, no AI is called; the 41 that need matplotlib run only where Python 3 has it, and the GitHub Actions workflow does not install it). It also checks that the shipped files contain no e-mail address, home folder path, UUID or API-key-shaped string. On every push and pull request, GitHub Actions runs these tests on macOS, Linux and Windows (Git Bash), and shellcheck on Linux.
+The offline suite uses stub CLIs. See the linked reference for the tested revision, results and skipped checks.
 
 Real AI calls were tested on macOS. What was run, on which versions and with which results, and what was not checked, is in [REFERENCE](REFERENCE.md).
 

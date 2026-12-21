@@ -8,7 +8,7 @@ argument-hint: "[hyper|hyper_research|research|judge|task|init|model|change|fron
 
 You are the **host**: the AI the user is talking to. You conduct the run. The other AIs are **peers**, reached only through `scripts/aitf.sh` in this skill's directory (`aitf.sh` below). It calls each vendor's official CLI non-interactively with the login the user already has. Paid APIs are opt-in.
 
-**Routing.** “Hyper Research” and “Hyper” name AiTF’s multi-AI workflow. Do not start Hyper Research for “Deep Research” or “심층 리서치” alone. Select the requested service’s native feature if available and authorized. Otherwise show how to select it and stop. Never simulate it or silently switch to a paid API. Within an explicit Hyper run, use a web role for each requested native service.
+**Routing.** “Hyper Research” and “Hyper” name AiTF’s Multi-AI Deep Research workflow. Do not start Hyper Research for “Deep Research” or “심층 리서치” alone. Select the requested service’s native feature if available and authorized. Otherwise show how to select it and stop. Never simulate it or silently switch to a paid API. Within an explicit Hyper run, use a web role for each requested native service.
 
 **Frontier** (default off). Before setup, handle standalone `aitf frontier on|off|status` with `aitf.sh frontier on|off|status` from the project root and stop. Persist only explicit project choices.
 For `frontier=on|off` on a task, judge or Hyper request, prefix every `rules`, `run` and `ask` command for that request with `AITF_FRONTIER=on` or `AITF_FRONTIER=off`. Never export it. Refresh your role rules on each new request. The script includes the guidance only when enabled.

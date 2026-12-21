@@ -4,6 +4,8 @@
 
 [![test](https://github.com/arer90/AiTF/actions/workflows/test.yml/badge.svg)](https://github.com/arer90/AiTF/actions/workflows/test.yml)
 
+**Hyper Research (Hyper) — 多 AI 深度研究**
+
 AiTF（AI Task Force）是一个技能兼插件。它把一个请求按角色同时交给多个 AI。各 AI 先在看不到彼此回答的情况下作答，再匿名互相评估回答，最后由组长 AI 作出裁决。
 可以从 Claude Code、Codex（ChatGPT）、Antigravity（Gemini）任意一方启动。它用你自己的**登录**（订阅）调用各厂商的官方 CLI。本地模型和付费 API 是可选项。
 
@@ -11,12 +13,17 @@ AiTF（AI Task Force）是一个技能兼插件。它把一个请求按角色同
 
 | 命令（Claude Code） | 作用 |
 |---|---|
-| `/hyper_research <主题>` / `/hyper` | Hyper Research → 交叉评估 → 组长裁决 → 汇报者报告 |
+| `/hyper_research <topic>` / `/hyper` | 多 AI 深度研究 · 独立调查 → 匿名互评 → 裁决 → 报告 |
 | `/aitf judge <对象>` | 与手头的 AI 讨论并裁决：各自发表意见 → 互相评估、反驳 → 组长裁决。对象可以是问题、主张、计划、设计、代码、文档 |
 | `/aitf task <任务>` | 分角色构建：计划 → 实现、调研 → 审查 → 总结 |
-| `/aitf change [要改的内容]` | 修改设置：角色的 AI、模型、effort，新角色（本地模型、网页 Deep Research），角色的规则主题，或删除某项设置。不带参数时为完整设置：确认已连接的 AI → 为每个角色选择 AI、模型、effort → 连接测试。首次使用时会自动先执行 |
+| `/aitf change` | 配置连接和默认值 |
+| `/aitf init` | 保存或继续项目目标和完成标准 |
+| `/aitf model` | 列出角色或更改项目模型 |
+| `/aitf frontier on` · `off` · `status` | 切换或查看决策指引，默认关闭 |
 
-Hyper Research（简称 Hyper）是 AiTF 的多 AI 协作流程。ChatGPT 和 Gemini 的 Deep Research 以及 Claude 的 Research 是各平台的内置功能。单独请求这些功能不会启动 Hyper。
+Hyper 协调调查与核查。要使用各平台的原生研究功能，请明确指定服务。AiTF 生成各网站的提示词，等待用户手动运行并保存报告。单独请求 Deep Research 不会启动 Hyper。
+
+> aitf hyper 比较离线文献管理工具。仅使用 ChatGPT Deep Research、Gemini Deep Research 和 Claude Research 网页角色收集资料，禁用付费 API。
 
 - **角色**：leader、coder、researcher、presenter，还可以添加任意角色。每个角色都可以指定 AI、模型和 effort。
 - **独立回答与匿名评估**：第一轮中，任何 AI 都看不到其他 AI 的回答。之后回答以 A、B、C 匿名互评，任何 AI 都不会收到自己的回答。
@@ -34,9 +41,9 @@ Hyper Research（简称 Hyper）是 AiTF 的多 AI 协作流程。ChatGPT 和 Ge
 git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 ```
 
-然后运行命令，例如 `/aitf judge <问题>`。第一次使用时会先进行首次设置。
+先用 `aitf model` 查看角色，再用 `aitf change` 配置连接。
 
-调用形式在任何宿主上都相同：`aitf <模式> <请求>`，`<模式>` 为 `research`、`judge`、`task`、`change` 之一。
+`aitf <mode> <request>` — `hyper` / `hyper_research` / `research` · `judge` · `task` · `change` · `init` · `model` · `frontier`
 
 | 宿主 | 调用方式 |
 |---|---|
@@ -46,6 +53,23 @@ git clone https://github.com/arer90/AiTF && ./AiTF/install.sh
 | Antigravity | `/aitf <模式> <请求>` |
 
 也可以用文字指明技能名称来调用：`用 aitf 技能执行 judge: <对象>`、`aitf change`、`aitf change leader=claude:sonnet`。表中的调用只有 Claude Code 的实际运行过。Codex 和 Antigravity 的调用依据各自的文档（[Codex](https://developers.openai.com/codex/skills)、[Antigravity](https://antigravity.google/docs/skills)），测试中这两个宿主都是用文字指明技能名称来调用的。
+
+## 项目设置
+
+请在项目根目录运行，将 SH 设为脚本的绝对路径。目标仅首次写入，不带参数时读取。只发送已获准共享的内容。
+
+```bash
+SH="/absolute/path/to/AiTF/skills/aitf/scripts/aitf.sh"
+bash "$SH" init "Compare offline citation managers. Require PDF export."
+bash "$SH" init
+bash "$SH" model
+bash "$SH" frontier status
+AITF_FRONTIER=on bash "$SH" rules leader
+```
+
+`bash "$SH" model reviewer codex -` 使用已有账户设置项目角色。Frontier 核查受益者与先例的失败条件，保留异议并提出可逆试验。
+
+仅本次请求 · `aitf judge frontier=on 评估此计划`
 
 ## 详细说明
 
@@ -198,13 +222,13 @@ enc -> out : blue "z"
 
 - **由 `aitf.sh` 和各 CLI 的权限设置强制执行**：每次调用的时间限制（`AITF_TIMEOUT`）、关闭网页（`AITF_SEARCH=0`）、对等方不能写文件且只能读取项目文件夹（见“设置与提供方”一节的表）、`claude` 和 `codex` 对等方没有 MCP 工具、含有密钥形式字符串的提示词不会发送、只有指定 `AITF_WRITE` 时才能修改文件。
 - **仅为指令，模型可能不遵守**：简短的回答（core A.0、A.2、A.11）、提示词 OUTPUT 行中写明的最大长度、轮数限制（裁决模式的 1 次追加轮、任务模式的 2 次修正轮）、`quick`、标记及其颜色、禁止称赞（A.10）、用 `fig` 要求的结果中的图。
-- **没有的功能**：自动缩短或摘要提示词和回答，字节数或 token 数上限。回答原样传递：技能要求宿主不得把回答重新抄写或摘要后放进提示词。 `aitf.sh run` 会按角色显示发送和接收的字节数，不统计 token 数。
+- `AITF_MAX_BYTES` 在发送前限制单次 `run` 或 `ask` 的输入总量。不截断回答，也不统计计费 token。输出、工具费用和重试不在限制内。
 
 ### 安装与首次设置
 
-`install.sh` 会为本机上找到的每个 CLI 安装技能，并显示连接状态和角色表。要更新，请运行 `./AiTF/install.sh --update`：它用 `git pull` 获取最新版本并安装。它只删除旧版 AiTF 的命令文件（同名但由你自己创建的文件会保留），不会改动你的设置。以插件方式安装的，请用该 CLI 的插件管理器更新。
+Git 克隆可运行 `./AiTF/install.sh --update` 执行 `git pull --ff-only` 后重新安装。ZIP 需重新下载。Codex 插件由插件管理器单独更新。仓库更新不会自动改变安装副本。
 
-安装时保留旧研究快捷命令和现有命令文件。若 Codex 技能与插件缓存同时存在，安装程序会发出警告。
+保留旧研究快捷命令，可能清理已停用的 AiTF 命令，并提示 Codex 重复安装。
 
 | 在哪里使用 | 作为技能（`install.sh` 所做的） | 作为插件 |
 |---|---|---|
@@ -225,27 +249,41 @@ enc -> out : blue "z"
 2. **角色与模型**：逐个询问组长、编码、调研、汇报分别使用哪个 AI 的哪个模型和 effort，并保存（`aitf.sh set`）。也可以新增角色。
 3. **连接测试**：对每项设置发送一次简短调用并确认响应（`aitf.sh ping`）。失败时显示原因。
 
-设置保存在 `~/.config/aitf/roles.conf` 这一个位置，三个宿主读取同一个文件。所以只需设置一次。
+所有宿主共享用户默认值，项目设置优先。
+
+| `aitf` | 保存位置 |
+|---|---|
+| `change` · `aitf.sh set` | `~/.config/aitf/roles.conf` |
+| `model` | `.aitf/roles.conf` |
+| `init` | `.aitf/goal.md` |
+| `frontier` | `.aitf/frontier` |
 
 ### 脚本
 
 ```text
 aitf.sh detect                        CLI 安装和登录状态
 aitf.sh roles [目录]                   角色分配表
+aitf.sh init ["goal"]
+aitf.sh model [role provider [model] [effort]]
+aitf.sh frontier on|off|status
+aitf.sh preview <dir> [role ...]
+aitf.sh reuse <dir> <role>
+aitf.sh cite <file> <identifier> <passage>
+aitf.sh unset <role>|rules.<role>
 aitf.sh set <角色> <提供方> [模型] [effort]   在我的设置中修改角色（所有项目）
 aitf.sh set rules.<角色> <主题> ...     修改该角色接收的规则主题
 aitf.sh ping [角色 ...]                连接测试：每项设置一次简短调用
 aitf.sh ping --quiz [角色 ...]         每项设置发送 10 道有固定答案的题，用代码评分
 aitf.sh rules <角色> [目录]             该角色接收的规则
 aitf.sh ask <角色> <问题文件> <答案文件>  调用一次
-aitf.sh run <目录>                     同时调用目录中的 <角色>.prompt.md
+aitf.sh run <目录> [role ...]                     同时调用目录中的 <角色>.prompt.md
 aitf.sh pack <目录> [标题]              将答案匿名化为 A、B、C 并打包
 aitf.sh fig <运行目录>                 根据记录把运行过程画成 Mermaid 图
 aitf.sh figbrief                      运行最后一份文档的图指令：期刊图或 Mermaid
 aitf.sh render <文档>             把文档中的 aitf-fig 代码块画成 PDF、SVG 和 PNG
 ```
 
-`run` 为每个角色输出一行：`ok`、`FAILED` 或 `LIMIT`、提供方、模型和 effort，以及发送和接收的字节数。失败时还显示日志路径，以及 CLI 日志中最后一条含有 error、limit、denied 或 timed out 的行（没有则显示最后一行）。`LIMIT` 表示 CLI 报告达到了用量上限或速率限制（rate limit）；如果 CLI 输出了重置时间，那一行里就有该时间。日志中的提示词行不计入（codex 会把提示词写进日志）。出现 `LIMIT` 时，宿主会询问：只用已收到的回答继续，用相同的提示词和时间限制把该角色交给另一个 AI，还是等到重置后在 `pack` 之前再调用该角色一次。
+网页角色在保存报告前显示 `WAITING`。 `run` 为每个角色输出一行：`ok`、`WAITING`, `FAILED` 或 `LIMIT`、提供方、模型和 effort，以及发送和接收的字节数。失败时还显示日志路径，以及 CLI 日志中最后一条含有 error、limit、denied 或 timed out 的行（没有则显示最后一行）。`LIMIT` 表示 CLI 报告达到了用量上限或速率限制（rate limit）；如果 CLI 输出了重置时间，那一行里就有该时间。日志中的提示词行不计入（codex 会把提示词写进日志）。出现 `LIMIT` 时，宿主会询问：只用已收到的回答继续，用相同的提示词和时间限制把该角色交给另一个 AI，还是等到重置后在 `pack` 之前再调用该角色一次。
 
 `ping --quiz` 是对一项设置的底线测试：在每次调用各自的空文件夹中、不带规则、关闭搜索，用一次调用发送 10 道有固定答案的题。代码把回答的每一行作为整体评分（正确、错误、缺失，或格式错误：值正确但带引号、加粗、大小写不同或不按题目顺序），并与系统、CLI 版本、设置和超时时间一起显示计数。只有 10 题全对且没有其他行时才是 `ok`。计数只对那台电脑和那项设置成立，不做排名。其他命令都不读取测验文件，付费设置会被跳过。
 
@@ -256,6 +294,9 @@ aitf.sh render <文档>             把文档中的 aitf-fig 代码块画成 PDF
 | 环境变量 | 含义 |
 |---|---|
 | `AITF_TIMEOUT` | 每次调用的超时时间（秒）。默认 1200 |
+| `AITF_FRONTIER` | `on` / `off` · 仅本次覆盖 `.aitf/frontier` |
+| `AITF_MAX_BYTES` | 字节上限为正整数。先用相同角色运行 `preview`。 |
+| `AITF_REVIEW` | `all` / `ring` · 默认全员。ring 为每份回答分配一位评审。 |
 | `AITF_SEARCH=0` | 关闭网页功能：Codex 的网页搜索和 Claude 对等方的网页工具。Antigravity 的网页搜索保持开启。默认开启 |
 | `AITF_WRITE="coder"` | 让该角色直接修改项目目录中的文件。仅支持 Codex，默认只读 |
 | `AITF_READ=all` | 让 Codex 对等方也能读取项目目录之外的文件，并运行安装在系统目录之外的工具（Codex 旧的只读沙箱）。默认仅限项目目录和系统目录 |
@@ -331,7 +372,7 @@ web_claude = web claude -
 bash tests/test.sh
 ```
 
-用模拟的 CLI 检查 `aitf.sh` 和 `install.sh`（416 项，不调用 AI；其中需要 matplotlib 的 41 项只在 Python 3 装有 matplotlib 时运行，GitHub Actions 工作流不安装 matplotlib）。还会检查发布文件中是否含有电子邮件地址、主目录路径、UUID、API 密钥形式的字符串。GitHub Actions 会在每次 push 和 PR 时，在 macOS、Linux、Windows（Git Bash）上运行此测试，并在 Linux 上运行 shellcheck。
+离线测试使用模拟 CLI。测试版本、结果和跳过的检查见下方参考文档。
 
 真实的 AI 调用在 macOS 上测试。运行了什么、用的哪个版本、结果如何，以及哪些没有确认，见 [REFERENCE](REFERENCE.zh-CN.md)。
 

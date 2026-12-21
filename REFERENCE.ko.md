@@ -4,6 +4,24 @@
 
 [README](README.ko.md)의 출처와 실측 기록입니다.
 
+## 다중 AI 심층 연구 · 현재 동작
+
+[main · 8f703b3](https://github.com/arer90/AiTF/commit/8f703b3921e457b741979aba0e4c90049e047bb6) · [CI](https://github.com/arer90/AiTF/actions/runs/50798208251) · [Hyper Research](skills/aitf/modes/research.md) · [Frontier](skills/aitf/modes/frontier.md) · [init / model](skills/aitf/modes/controls.md)
+
+로컬 macOS에서 444개가 통과했고 matplotlib이 없어 렌더링 41개를 제외했습니다. macOS·Ubuntu·Windows CI가 통과했습니다. 웹은 WAITING까지 확인했으며 실제 연구 품질과 청구 비용은 측정하지 않았습니다.
+
+기존 라운드에서 전송 전 입력량을 확인하고 run 또는 ask에도 같은 상한을 지정하세요. 모든 작성자가 검토에 참여할 때만 ring을 사용하세요. 리더에게 모든 답이 전달되지만 독립 검토 횟수는 줄어드므로 중요한 판단에는 전체 검토를 유지하세요.
+
+```bash
+SH="/absolute/path/to/AiTF/skills/aitf/scripts/aitf.sh"
+AITF_MAX_BYTES=40000 bash "$SH" preview .aitf/demo/r1
+AITF_REVIEW=ring bash "$SH" pack .aitf/demo/r1
+bash "$SH" reuse .aitf/demo/r1 reviewer
+bash "$SH" cite source.txt "10.1234/example" "exact passage"
+```
+
+완료된 예시 라운드와 로컬 텍스트 파일이 필요한 예시입니다. pack은 검토 파일을 다시 생성합니다. reuse는 이전 입력을 재구성해 저장본과 대조하므로 현재 목표·모델·시점·근거는 따로 확인하세요. cite는 식별자와 구절이 있는지만 확인합니다. 원문과 주장의 관계를 확인할 수 없으면 보류하세요.
+
 ## 설계 근거
 
 | 설계 | 근거 |
